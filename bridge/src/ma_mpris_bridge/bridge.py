@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import logging
 import time
 from typing import TYPE_CHECKING
@@ -17,10 +18,12 @@ from .mpris import MprisPlayerService
 from .state import LOOP_TO_REPEAT, MprisState, active_queue, build_state, uses_group_volume
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from music_assistant_models.event import MassEvent
     from music_assistant_models.player import Player
 
-    from .config import Config
+    from .config import Config, Credentials
 
 LOGGER = logging.getLogger(__name__)
 
@@ -35,7 +38,11 @@ _EVENTS = (
 
 
 class FatalConfigError(Exception):
-    """An error that retrying will not fix (e.g. bad token)."""
+    """An error that retrying will not fix."""
+
+
+class CredentialsChanged(Exception):
+    """Server URL or token changed while connected."""
 
 
 class MaPlayerController:
@@ -163,8 +170,16 @@ class MaPlayerController:
 class Bridge:
     """Connects to Music Assistant and keeps the set of MPRIS players in sync."""
 
-    def __init__(self, config: Config) -> None:
+    def __init__(
+        self,
+        config: Config,
+        credentials_provider: Callable[[], Credentials | None] | None = None,
+    ) -> None:
         self.config = config
+        self._credentials_provider = credentials_provider or config.credentials
+        # how often the widget settings are checked for changes (seconds)
+        self.poll_interval = 3.0
+        self._credentials_changed = False
         self.client: MusicAssistantClient | None = None
         self._services: dict[str, MprisPlayerService] = {}
         self._controllers: dict[str, MaPlayerController] = {}
@@ -236,7 +251,7 @@ class Bridge:
         old_identity = controller.identity
         controller.refresh()
         if service is None:
-            service = MprisPlayerService(player_id, controller)
+            service = MprisPlayerService(player_id, controller, self.config.server_url)
             await service.start()
             self._services[player_id] = service
         else:
@@ -279,25 +294,61 @@ class Bridge:
         self._controllers.clear()
 
     # ------------------------------------------------------------------ main loop
+    def _credentials(self) -> Credentials | None:
+        try:
+            return self._credentials_provider()
+        except Exception:
+            LOGGER.exception("Could not read the configuration")
+            return None
+
+    async def _wait_for_change(self, current: Credentials | None, max_wait: float) -> None:
+        """Sleep up to `max_wait` seconds, returning early when the credentials change."""
+        deadline = time.monotonic() + max_wait
+        while not self._stopping and time.monotonic() < deadline:
+            await asyncio.sleep(min(self.poll_interval, max(0.0, deadline - time.monotonic())))
+            if self._credentials() != current:
+                return
+
     async def run(self) -> None:
-        if not self.config.token:
-            raise FatalConfigError(
-                "No access token configured. Run 'ma-mpris-bridge login' first "
-                "or create a long-lived token in the Music Assistant web UI."
-            )
         backoff = 2
+        rejected: Credentials | None = None
+        waiting_logged = False
         watchdog = asyncio.create_task(self._idle_watchdog())
         try:
             while not self._stopping:
+                creds = self._credentials()
+                if creds is None or creds == rejected:
+                    if not waiting_logged:
+                        LOGGER.warning(
+                            "No usable Music Assistant server/token yet - enter them in the "
+                            "settings of the Music Assistant Plasma widget. Waiting…"
+                        )
+                        waiting_logged = True
+                    await self._wait_for_change(creds, 3600)
+                    continue
+                waiting_logged = False
+                self.config.server_url, self.config.token = creds.server_url, creds.token
+                LOGGER.info("Connecting to %s (from %s)", creds.server_url, creds.source)
                 started = time.monotonic()
                 try:
-                    await self._run_once()
+                    await self._run_once(creds)
                 except (AuthenticationFailed, AuthenticationRequired) as err:
-                    raise FatalConfigError(f"Authentication failed: {err}") from err
+                    LOGGER.error(
+                        "Music Assistant rejected the token from %s (%s) - "
+                        "please check it in the widget settings",
+                        creds.source,
+                        err,
+                    )
+                    rejected = creds
+                    continue
+                except CredentialsChanged:
+                    LOGGER.info("Server/token changed - reconnecting")
+                    backoff = 2
+                    continue
                 except asyncio.CancelledError:
                     raise
                 except Exception as err:  # noqa: BLE001 - reconnect on anything else
-                    LOGGER.warning("Connection to %s lost: %s", self.config.server_url, err)
+                    LOGGER.warning("Connection to %s lost: %s", creds.server_url, err)
                 finally:
                     self.client = None
                     await self._remove_all()
@@ -306,19 +357,29 @@ class Bridge:
                 if time.monotonic() - started > 60:
                     backoff = 2
                 LOGGER.info("Reconnecting in %ss", backoff)
-                await asyncio.sleep(backoff)
+                await self._wait_for_change(creds, backoff)
                 backoff = min(backoff * 2, 60)
         finally:
             watchdog.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await watchdog
 
-    async def _run_once(self) -> None:
+    async def _watch_credentials(self, creds: Credentials, client: MusicAssistantClient) -> None:
+        while True:
+            await asyncio.sleep(self.poll_interval)
+            if self._credentials() != creds:
+                self._credentials_changed = True
+                await client.disconnect()
+                return
+
+    async def _run_once(self, creds: Credentials) -> None:
+        self._credentials_changed = False
         async with aiohttp.ClientSession() as session:
-            client = MusicAssistantClient(self.config.server_url, session, token=self.config.token)
+            client = MusicAssistantClient(creds.server_url, session, token=creds.token)
             ready = asyncio.Event()
             unsubscribe = client.subscribe(self._on_event, _EVENTS)
             listen = asyncio.create_task(client.start_listening(ready))
+            watcher = asyncio.create_task(self._watch_credentials(creds, client))
             try:
                 ready_wait = asyncio.create_task(ready.wait())
                 done, _ = await asyncio.wait(
@@ -326,6 +387,8 @@ class Bridge:
                 )
                 if listen in done:
                     ready_wait.cancel()
+                    if self._credentials_changed:
+                        raise CredentialsChanged
                     listen.result()  # raises the connection error
                     raise ConnectionError("Connection closed during startup")
                 self.client = client
@@ -336,8 +399,11 @@ class Bridge:
                 )
                 self._schedule_sync()
                 await listen
+                if self._credentials_changed:
+                    raise CredentialsChanged
                 raise ConnectionError("Connection closed by server")
             finally:
+                watcher.cancel()
                 unsubscribe()
                 if not listen.done():
                     listen.cancel()
@@ -349,3 +415,65 @@ class Bridge:
         self._stopping = True
         if self.client is not None:
             await self.client.disconnect()
+
+
+class Supervisor:
+    """Runs one Bridge per configured server and follows configuration changes.
+
+    The servers come from the settings of every Music Assistant Plasma widget (each
+    instance can point to a different server), unless the bridge config/environment
+    sets a server explicitly.
+    """
+
+    def __init__(
+        self,
+        config: Config,
+        provider: Callable[[], list[Credentials]] | None = None,
+    ) -> None:
+        self.config = config
+        self._provider = provider or config.credentials_list
+        self.poll_interval = 3.0
+        self.bridges: dict[str, tuple[Bridge, asyncio.Task[None], Credentials]] = {}
+
+    def _wanted(self) -> dict[str, Credentials]:
+        try:
+            return {c.server_url: c for c in self._provider()}
+        except Exception:
+            LOGGER.exception("Could not read the configuration")
+            return {url: c for url, (_b, _t, c) in self.bridges.items()}
+
+    async def _stop_bridge(self, url: str) -> None:
+        bridge, task, _creds = self.bridges.pop(url)
+        await bridge.stop()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+
+    def _start_bridge(self, creds: Credentials) -> None:
+        bridge = Bridge(dataclasses.replace(self.config), lambda: creds)
+        bridge.poll_interval = self.poll_interval
+        task = asyncio.create_task(bridge.run(), name=f"bridge {creds.server_url}")
+        self.bridges[creds.server_url] = (bridge, task, creds)
+
+    async def run(self) -> None:
+        waiting_logged = False
+        try:
+            while True:
+                wanted = self._wanted()
+                for url in list(self.bridges):
+                    if wanted.get(url) != self.bridges[url][2]:
+                        LOGGER.info("Configuration for %s changed or removed", url)
+                        await self._stop_bridge(url)
+                for url, creds in wanted.items():
+                    if url not in self.bridges:
+                        self._start_bridge(creds)
+                if not wanted and not waiting_logged:
+                    LOGGER.warning(
+                        "No Music Assistant server configured yet - enter server address and "
+                        "token in the settings of the Music Assistant Plasma widget. Waiting…"
+                    )
+                waiting_logged = not wanted
+                await asyncio.sleep(self.poll_interval)
+        finally:
+            for url in list(self.bridges):
+                await self._stop_bridge(url)

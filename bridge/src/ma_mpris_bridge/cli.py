@@ -19,7 +19,7 @@ from music_assistant_client.exceptions import CannotConnect
 from music_assistant_models.errors import LoginFailed
 
 from . import __version__
-from .bridge import Bridge, FatalConfigError
+from .bridge import Bridge, FatalConfigError, Supervisor
 from .config import Config, default_config_path
 
 LOGGER = logging.getLogger("ma_mpris_bridge")
@@ -64,19 +64,19 @@ def _setup_logging(verbosity: int) -> None:
 
 
 async def _cmd_run(cfg: Config) -> int:
-    bridge = Bridge(cfg)
+    supervisor = Supervisor(cfg)
     loop = asyncio.get_running_loop()
     main = asyncio.current_task()
     assert main is not None
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, main.cancel)
     try:
-        await bridge.run()
+        await supervisor.run()
     except FatalConfigError as err:
         LOGGER.error("%s", err)
         return 2
     except asyncio.CancelledError:
-        await bridge.stop()
+        pass
     return 0
 
 
@@ -129,25 +129,39 @@ async def _cmd_login(
 
 
 async def _cmd_players(cfg: Config) -> int:
-    if not cfg.token:
-        print("No token configured - run 'ma-mpris-bridge login' first.", file=sys.stderr)
-        return 2
-    async with (
-        aiohttp.ClientSession() as session,
-        MusicAssistantClient(cfg.server_url, session, token=cfg.token) as client,
-    ):
-        players = await client.send_command("players/all")
-    bridge = Bridge(cfg)
     from music_assistant_models.player import Player
 
-    print(f"{'NAME':30} {'ID':40} {'STATE':8} EXPOSED")
-    for raw in sorted(players, key=lambda p: p.get("name", "").casefold()):
-        player = Player.from_dict(raw)
-        exposed = "yes" if bridge.should_expose(player) else "no"
+    servers = cfg.credentials_list()
+    if not servers:
         print(
-            f"{player.name[:30]:30} {player.player_id[:40]:40} {player.playback_state:8} {exposed}"
+            "No server configured - enter server address and token in the settings of the "
+            "Music Assistant Plasma widget.",
+            file=sys.stderr,
         )
-    return 0
+        return 2
+    rc = 0
+    for creds in servers:
+        print(f"\n{creds.server_url}  (from {creds.source})")
+        try:
+            async with (
+                aiohttp.ClientSession() as session,
+                MusicAssistantClient(creds.server_url, session, token=creds.token) as client,
+            ):
+                players = await client.send_command("players/all")
+        except Exception as err:  # noqa: BLE001
+            print(f"  cannot connect: {err}", file=sys.stderr)
+            rc = 1
+            continue
+        bridge = Bridge(cfg)
+        print(f"  {'NAME':30} {'ID':40} {'STATE':8} EXPOSED")
+        for raw in sorted(players, key=lambda p: p.get("name", "").casefold()):
+            player = Player.from_dict(raw)
+            exposed = "yes" if bridge.should_expose(player) else "no"
+            print(
+                f"  {player.name[:30]:30} {player.player_id[:40]:40} "
+                f"{player.playback_state:8} {exposed}"
+            )
+    return rc
 
 
 def main(argv: list[str] | None = None) -> int:

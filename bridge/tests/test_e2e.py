@@ -11,11 +11,12 @@ import pytest
 from dbus_fast.aio import MessageBus
 from mock_ma_server import MockMusicAssistant
 
-from ma_mpris_bridge.bridge import Bridge, FatalConfigError
-from ma_mpris_bridge.config import Config
+from ma_mpris_bridge.bridge import Bridge, Supervisor
+from ma_mpris_bridge.config import Config, Credentials
 from ma_mpris_bridge.mpris import OBJECT_PATH, bus_name_for
 
-KITCHEN = bus_name_for("kitchen")
+# bus names contain a key of the server URL; set by the `env` fixture
+KITCHEN = ""
 PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
 
 
@@ -43,8 +44,10 @@ async def mpris_names(bus: MessageBus) -> list[str]:
 
 @pytest.fixture
 async def env(session_bus):
+    global KITCHEN
     mock = MockMusicAssistant(token="t0ken")
     runner = await mock.start()
+    KITCHEN = bus_name_for("kitchen", mock.base_url)
     cfg = Config(server_url=mock.base_url, token="t0ken", idle_timeout=300)
     bridge = Bridge(cfg)
     task = asyncio.create_task(bridge.run())
@@ -58,7 +61,8 @@ async def env(session_bus):
     await runner.cleanup()
 
 
-async def _player_iface(bus: MessageBus, name: str = KITCHEN):
+async def _player_iface(bus: MessageBus, name: str | None = None):
+    name = name or KITCHEN
     obj = bus.get_proxy_object(name, OBJECT_PATH, await bus.introspect(name, OBJECT_PATH))
     return obj, obj.get_interface(PLAYER_IFACE)
 
@@ -188,13 +192,94 @@ async def test_reconnects_after_server_drop(env) -> None:
     await wait_for(lambda: mpris_names(bus), timeout=5)
 
 
-async def test_bad_token_is_fatal(session_bus) -> None:
+async def test_rejected_token_waits_for_new_credentials(session_bus) -> None:
     mock = MockMusicAssistant(token="right")
     runner = await mock.start()
+    creds = {"value": Credentials(mock.base_url, "wrong", "test")}
+    bridge = Bridge(Config(), lambda: creds["value"])
+    bridge.poll_interval = 0.1
+    task = asyncio.create_task(bridge.run())
     try:
-        with pytest.raises(FatalConfigError):
-            await asyncio.wait_for(
-                Bridge(Config(server_url=mock.base_url, token="wrong")).run(), 10
-            )
+        await asyncio.sleep(1.0)
+        assert not task.done(), "bridge must keep running after a rejected token"
+        assert bridge.client is None
+        creds["value"] = Credentials(mock.base_url, "right", "test")
+        await wait_for(lambda: bridge.client is not None)
     finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
         await runner.cleanup()
+
+
+APPLETSRC = """[ActionPlugins][0]
+RightButton;NoModifier=org.kde.contextmenu
+
+[Containments][2]
+plugin=org.kde.panel
+
+[Containments][2][Applets][45]
+immutability=1
+plugin=music-assistant-kde-control
+
+[Containments][2][Applets][45][Configuration][General]
+serverUrl={url1}
+token={token1}
+
+[Containments][2][Applets][46]
+plugin=org.kde.plasma.digitalclock
+
+[Containments][7][Applets][88]
+plugin=music-assistant-kde-control
+
+[Containments][7][Applets][88][Configuration][General]
+lastPlayer=office
+serverUrl={url2}
+token={token2}
+"""
+
+
+async def test_supervisor_follows_widget_settings(session_bus, tmp_path) -> None:
+    """Two widgets with two servers; token change and widget removal are followed."""
+    m1, m2 = MockMusicAssistant(token="a"), MockMusicAssistant(token="b")
+    r1, r2 = await m1.start(), await m2.start()
+    m1.start_playing("kitchen")
+    m2.start_playing("kitchen")  # same player id on both servers: must not collide
+    rc = tmp_path / "plasma-org.kde.plasma.desktop-appletsrc"
+
+    def write(token1: str, url2: str | None) -> None:
+        text = APPLETSRC.format(url1=m1.base_url, token1=token1, url2=url2 or "", token2="b")
+        rc.write_text(text)
+
+    write("a", m2.base_url)
+    sup = Supervisor(Config(), lambda: Config().credentials_list(rc))
+    sup.poll_interval = 0.1
+    task = asyncio.create_task(sup.run())
+    bus = await MessageBus().connect()
+    k1, k2 = bus_name_for("kitchen", m1.base_url), bus_name_for("kitchen", m2.base_url)
+    try:
+        await wait_for(lambda: _names_equal(bus, [k1, k2]), timeout=10)
+
+        # token of widget 1 changes -> reconnect to server 1 with the new token
+        first = sup.bridges[m1.base_url][0]
+        m1.long_lived_tokens.append("a2")
+        write("a2", m2.base_url)
+        await wait_for(
+            lambda: m1.base_url in sup.bridges and sup.bridges[m1.base_url][0] is not first
+        )
+        await wait_for(lambda: _names_equal(bus, [k1, k2]), timeout=10)
+
+        # widget 2 loses its server -> its players disappear
+        write("a2", None)
+        await wait_for(lambda: _names_equal(bus, [k1]), timeout=10)
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        bus.disconnect()
+        await r1.cleanup()
+        await r2.cleanup()
+
+
+async def _names_equal(bus: MessageBus, expected: list[str]) -> bool:
+    return await mpris_names(bus) == sorted(expected)

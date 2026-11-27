@@ -1,23 +1,119 @@
 """Configuration handling for ma-mpris-bridge.
 
-The config lives in ``$XDG_CONFIG_HOME/ma-mpris-bridge/config.toml``.
-Environment variables ``MA_SERVER_URL`` and ``MA_TOKEN`` override the file.
+Server address and token normally come from the **Plasma widget's settings** (stored by
+Plasma in ``plasma-org.kde.plasma.desktop-appletsrc``), so there is a single place to
+configure them. They can be overridden, in this order of precedence, by the environment
+variables ``MA_SERVER_URL``/``MA_TOKEN`` and by ``server_url``/``token`` in
+``$XDG_CONFIG_HOME/ma-mpris-bridge/config.toml`` (which also holds the other options).
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 APP_NAME = "ma-mpris-bridge"
+WIDGET_PLUGIN_ID = "music-assistant-kde-control"
+
+
+def _config_home() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config"))
 
 
 def default_config_path() -> Path:
-    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(base) / APP_NAME / "config.toml"
+    return _config_home() / APP_NAME / "config.toml"
+
+
+def default_appletsrc_path() -> Path:
+    return _config_home() / "plasma-org.kde.plasma.desktop-appletsrc"
+
+
+@dataclass(frozen=True)
+class Credentials:
+    server_url: str
+    token: str
+    source: str  # human readable origin, for logging
+
+
+_GROUP_RE = re.compile(r"^\[(.+)\]\s*$")
+_ESCAPES = {"s": " ", "t": "\t", "n": "\n", "r": "\r", "\\": "\\"}
+
+
+def _kconfig_unescape(value: str) -> str:
+    out, i = [], 0
+    while i < len(value):
+        ch = value[i]
+        if ch == "\\" and i + 1 < len(value):
+            nxt = value[i + 1]
+            if nxt == "x" and i + 3 < len(value):
+                out.append(chr(int(value[i + 2 : i + 4], 16)))
+                i += 4
+                continue
+            out.append(_ESCAPES.get(nxt, nxt))
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def parse_kconfig(text: str) -> dict[str, dict[str, str]]:
+    """Parse a KConfig file into {"[A][B]": {key: value}} (group names keep their brackets)."""
+    groups: dict[str, dict[str, str]] = {}
+    current: dict[str, str] | None = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _GROUP_RE.match(line)
+        if m and line.startswith("["):
+            current = groups.setdefault(line, {})
+            continue
+        if current is None or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if "[" in key:  # localized key like Name[de]
+            continue
+        current[key.removesuffix("[$e]").strip()] = _kconfig_unescape(value.strip())
+    return groups
+
+
+def widget_credentials_all(path: Path | None = None) -> list[Credentials]:
+    """Server URL + token of every configured Music Assistant widget (one entry per server).
+
+    Each widget instance has its own settings, so several widgets may point to different
+    servers. Widgets pointing to the same server are merged (the first token wins).
+    """
+    path = path or default_appletsrc_path()
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    groups = parse_kconfig(text)
+    found: dict[str, Credentials] = {}
+    for name, entries in groups.items():
+        if entries.get("plugin") != WIDGET_PLUGIN_ID:
+            continue
+        general = groups.get(name + "[Configuration][General]", {})
+        url = general.get("serverUrl", "").strip().rstrip("/")
+        token = general.get("token", "").strip()
+        if not url or not token:
+            continue
+        if "://" not in url:
+            url = "http://" + url
+        found.setdefault(url, Credentials(url, token, "Plasma widget settings"))
+    return list(found.values())
+
+
+def widget_credentials(path: Path | None = None) -> Credentials | None:
+    """Credentials of the first configured widget, if any."""
+    all_creds = widget_credentials_all(path)
+    return all_creds[0] if all_creds else None
 
 
 @dataclass
@@ -53,6 +149,16 @@ class Config:
             cfg.token = env_token
         cfg.server_url = cfg.server_url.rstrip("/")
         return cfg
+
+    def credentials_list(self, appletsrc: Path | None = None) -> list[Credentials]:
+        """All servers to connect to: env/config file if set, otherwise every widget's."""
+        if self.token:
+            return [Credentials(self.server_url, self.token, "ma-mpris-bridge config/environment")]
+        return widget_credentials_all(appletsrc)
+
+    def credentials(self, appletsrc: Path | None = None) -> Credentials | None:
+        found = self.credentials_list(appletsrc)
+        return found[0] if found else None
 
     def save(self, path: Path | None = None) -> Path:
         path = path or default_config_path()

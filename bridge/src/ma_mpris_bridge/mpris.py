@@ -5,6 +5,7 @@ signatures from the (string) annotations at runtime.
 """
 
 import asyncio
+import hashlib
 import logging
 import re
 from collections.abc import Coroutine
@@ -39,9 +40,16 @@ _PROPERTY_MAP = {
 }
 
 
-def bus_name_for(player_id: str) -> str:
+def server_key(server_url: str) -> str:
+    """Short stable key for a server, so players of several servers never collide."""
+    return hashlib.sha1(server_url.rstrip("/").encode(), usedforsecurity=False).hexdigest()[:6]
+
+
+def bus_name_for(player_id: str, server_url: str = "") -> str:
     """Return a valid, stable MPRIS bus name for a Music Assistant player id."""
     safe = re.sub(r"[^A-Za-z0-9_]", "_", player_id)
+    if server_url:
+        return f"{BUS_NAME_PREFIX}.s{server_key(server_url)}.p_{safe}"[:255]
     return f"{BUS_NAME_PREFIX}.p_{safe}"[:255]
 
 
@@ -284,9 +292,9 @@ class PlayerInterface(ServiceInterface):
 class MprisPlayerService:
     """One exported MPRIS player: its own bus connection, name and interfaces."""
 
-    def __init__(self, player_id: str, controller: PlayerController) -> None:
+    def __init__(self, player_id: str, controller: PlayerController, server_url: str = "") -> None:
         self.player_id = player_id
-        self.bus_name = bus_name_for(player_id)
+        self.bus_name = bus_name_for(player_id, server_url)
         self._controller = controller
         self._bus: MessageBus | None = None
         self._root = RootInterface(controller)

@@ -4,9 +4,10 @@ Shows [Music Assistant](https://music-assistant.io) players as **MPRIS** media p
 
 ```bash
 pipx install ma-mpris-bridge
-ma-mpris-bridge login          # server URL + username/password, or --token
 ma-mpris-bridge run -v
 ```
+
+Server address and token come from the settings of the companion **Music Assistant Plasma widget** (several widgets with different servers are supported). Without the widget, run `ma-mpris-bridge login` or set `server_url`/`token` in `~/.config/ma-mpris-bridge/config.toml`.
 
 The bridge supports play/pause/stop/next/previous, seek and position, volume (group volume for groups), shuffle, repeat and full metadata with cover art. It reconnects automatically. By default it only shows players that are playing or paused, and hides speakers synced into a group.
 

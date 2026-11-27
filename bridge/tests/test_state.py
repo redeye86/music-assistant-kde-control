@@ -83,6 +83,43 @@ def test_bus_name_is_valid() -> None:
     name = bus_name_for("ap-1a:2b:3c.local")
     assert name == "org.mpris.MediaPlayer2.musicassistant.p_ap_1a_2b_3c_local"
     assert bus_name_for("123").endswith(".p_123")
+    a = bus_name_for("kitchen", "http://a:8095")
+    b = bus_name_for("kitchen", "http://b:8095/")
+    assert a != b
+    assert a == bus_name_for("kitchen", "http://a:8095/")
+    assert all(part[0].isalpha() for part in a.split("."))
+
+
+def test_widget_settings_are_read(tmp_path) -> None:
+    from ma_mpris_bridge.config import widget_credentials_all
+
+    rc = tmp_path / "appletsrc"
+    rc.write_text(
+        "[Containments][1][Applets][5]\nplugin=music-assistant-kde-control\n\n"
+        "[Containments][1][Applets][5][Configuration][General]\n"
+        "serverUrl=192.168.1.10:8095/\ntoken=abc\\sdef\n\n"
+        "[Containments][1][Applets][6]\nplugin=music-assistant-kde-control\n\n"
+        "[Containments][1][Applets][6][Configuration][General]\nserverUrl=http://other\n\n"
+        "[Containments][1][Applets][7]\nplugin=music-assistant-kde-control\n\n"
+        "[Containments][1][Applets][7][Configuration][General]\n"
+        "serverUrl=http://192.168.1.10:8095\ntoken=second\n"
+    )
+    found = widget_credentials_all(rc)
+    # widget 6 has no token; widget 7 points to the same server as widget 5
+    assert [(c.server_url, c.token) for c in found] == [("http://192.168.1.10:8095", "abc def")]
+    assert widget_credentials_all(tmp_path / "missing") == []
+
+
+def test_config_file_token_overrides_widgets(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("MA_TOKEN", raising=False)
+    rc = tmp_path / "appletsrc"
+    rc.write_text(
+        "[C][1]\nplugin=music-assistant-kde-control\n\n"
+        "[C][1][Configuration][General]\nserverUrl=http://w\ntoken=w\n"
+    )
+    assert [c.server_url for c in Config().credentials_list(rc)] == ["http://w"]
+    explicit = Config(server_url="http://x", token="t").credentials_list(rc)
+    assert [(c.server_url, c.token) for c in explicit] == [("http://x", "t")]
 
 
 def test_config_roundtrip(tmp_path, monkeypatch) -> None:
