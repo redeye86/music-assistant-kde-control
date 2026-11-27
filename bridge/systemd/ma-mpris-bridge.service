@@ -1,0 +1,16 @@
+[Unit]
+Description=Music Assistant MPRIS bridge
+Documentation=https://github.com/redeye86/music-assistant-kde-control
+After=graphical-session.target network-online.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/ma-mpris-bridge run
+Restart=on-failure
+RestartSec=10
+# exit code 2 = configuration problem (missing/invalid token): do not restart-loop
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=graphical-session.target

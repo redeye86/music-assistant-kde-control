@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+    <group name="General">
+        <entry name="serverUrl" type="String">
+            <label>Base URL of the Music Assistant server, e.g. http://192.168.1.10:8095</label>
+            <default></default>
+        </entry>
+        <entry name="token" type="String">
+            <label>Long-lived Music Assistant access token</label>
+            <default></default>
+        </entry>
+        <entry name="defaultPlayer" type="String">
+            <label>Player id selected when the widget starts (empty: the one that is playing)</label>
+            <default></default>
+        </entry>
+        <entry name="lastPlayer" type="String">
+            <label>Last player picked in the widget (internal)</label>
+            <default></default>
+        </entry>
+        <entry name="followPlaying" type="Bool">
+            <label>Switch to a player automatically when it starts playing and the current one is idle</label>
+            <default>true</default>
+        </entry>
+        <entry name="showTitleInPanel" type="Bool">
+            <label>Show the current title next to the icon in horizontal panels</label>
+            <default>false</default>
+        </entry>
+    </group>
+</kcfg>

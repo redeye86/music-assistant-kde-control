@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Music Assistant
+Comment=Music Assistant players (via ma-mpris-bridge)
+Icon=ma-mpris-bridge
+Exec=ma-mpris-bridge run
+NoDisplay=true
+Categories=AudioVideo;Audio;Player;

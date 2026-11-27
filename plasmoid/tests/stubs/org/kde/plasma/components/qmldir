@@ -1,0 +1,12 @@
+module org.kde.plasma.components
+ComboBox 1.0 ComboBox.qml
+ToolButton 1.0 ToolButton.qml
+Label 1.0 Label.qml
+Slider 1.0 Slider.qml
+TabBar 1.0 TabBar.qml
+TabButton 1.0 TabButton.qml
+ItemDelegate 1.0 ItemDelegate.qml
+ScrollView 1.0 ScrollView.qml
+CheckBox 1.0 CheckBox.qml
+ToolTip 1.0 ToolTip.qml
+AbstractButton 1.0 AbstractButton.qml

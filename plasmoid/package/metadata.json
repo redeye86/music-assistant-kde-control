@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "music-assistant-kde-control contributors"
+            }
+        ],
+        "Category": "Multimedia",
+        "Description": "Control your Music Assistant speakers: now playing, queue, rooms & grouping, favorites",
+        "Description[de]": "Music-Assistant-Lautsprecher steuern: Wiedergabe, Warteschlange, Räume & Gruppen, Favoriten",
+        "EnabledByDefault": true,
+        "Icon": "audio-speakers",
+        "Id": "music-assistant-kde-control",
+        "License": "MIT",
+        "Name": "Music Assistant",
+        "Version": "0.1.0",
+        "Website": "https://github.com/redeye86/music-assistant-kde-control"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

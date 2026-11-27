@@ -1,0 +1,7 @@
+module org.kde.plasma.extras
+Representation 1.0 Representation.qml
+PlasmoidHeading 1.0 PlasmoidHeading.qml
+PlaceholderMessage 1.0 PlaceholderMessage.qml
+Highlight 1.0 Highlight.qml
+ListSectionHeader 1.0 ListSectionHeader.qml
+SearchField 1.0 SearchField.qml

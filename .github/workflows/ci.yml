@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  bridge:
+    name: Bridge (lint + tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dbus-daemon (for the end-to-end tests)
+        run: sudo apt-get update && sudo apt-get install -y dbus
+      - name: Install
+        run: pip install -e "./bridge[test]"
+      - name: Lint
+        working-directory: bridge
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Test
+        working-directory: bridge
+        run: pytest -q
+
+  widget:
+    name: Widget (QML tests + package)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Qt runtime libraries
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: Install
+        run: pip install PySide6 aiohttp pytest
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          UI_SCREENSHOT_DIR: screenshots
+        run: pytest -q -p no:asyncio plasmoid/tests
+      - name: Translations up to date
+        run: |
+          python tools/i18n.py extract
+          git diff --exit-code -- plasmoid/translations
+      - name: Build .plasmoid
+        run: make plasmoid
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plasmoid
+          path: |
+            dist/*.plasmoid
+            screenshots/

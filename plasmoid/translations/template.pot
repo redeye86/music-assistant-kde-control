@@ -1,0 +1,311 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: plasmoid/package/contents/config/config.qml:6
+msgid "General"
+msgstr ""
+
+#: plasmoid/package/contents/ui/FullRepresentation.qml:35
+msgid "Open Music Assistant"
+msgstr ""
+
+#: plasmoid/package/contents/ui/FullRepresentation.qml:61
+msgid "Enter the address of your Music Assistant server and an access token in the settings."
+msgstr ""
+
+#: plasmoid/package/contents/ui/FullRepresentation.qml:69
+msgid "Configure…"
+msgstr ""
+
+#: plasmoid/package/contents/ui/FullRepresentation.qml:88
+msgid "Queue"
+msgstr ""
+
+#: plasmoid/package/contents/ui/FullRepresentation.qml:92
+msgid "Speakers"
+msgstr ""
+
+#: plasmoid/package/contents/ui/FullRepresentation.qml:96
+msgid "Library"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:22
+msgid "Radio"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:23
+msgid "Playlists"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:24
+msgid "Albums"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:25
+msgid "Artists"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:26
+msgid "Tracks"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:87
+msgid "Search Music Assistant…"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:166
+msgid "Add to queue"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:174
+msgid "Play next"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:191
+msgid "Nothing found"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:191
+msgid "No favorites yet"
+msgstr ""
+
+#: plasmoid/package/contents/ui/LibraryView.qml:192
+msgid "Mark radio stations, playlists or albums as favorite in Music Assistant to see them here."
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:78
+msgid "Nothing playing"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:109
+msgid "Synced to %1"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:112
+msgid "Source: %1"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:161
+msgid "Shuffle"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:173
+msgid "Previous Track"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:183
+msgid "Pause"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:183
+msgid "Play"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:192
+msgid "Next Track"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:201
+msgid "Repeat: track"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:201
+msgid "Repeat: all"
+msgstr ""
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:201
+msgid "Repeat: off"
+msgstr ""
+
+#: plasmoid/package/contents/ui/PlayerSelector.qml:22
+msgctxt "player name and number of grouped speakers"
+msgid "%2 + %1 speaker"
+msgid_plural "%2 + %1 speakers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: plasmoid/package/contents/ui/QueueView.qml:106
+msgid "Remove from queue"
+msgstr ""
+
+#: plasmoid/package/contents/ui/QueueView.qml:121
+msgid "The queue is empty"
+msgstr ""
+
+#: plasmoid/package/contents/ui/QueueView.qml:121
+msgid "This speaker is not playing from Music Assistant"
+msgstr ""
+
+#: plasmoid/package/contents/ui/QueueView.qml:122
+msgid "Pick something in the Library tab."
+msgstr ""
+
+#: plasmoid/package/contents/ui/SpeakersView.qml:80
+msgid "Off"
+msgstr ""
+
+#: plasmoid/package/contents/ui/SpeakersView.qml:92
+msgctxt "join the selected speaker's group"
+msgid "Join"
+msgstr ""
+
+#: plasmoid/package/contents/ui/SpeakersView.qml:99
+msgid "Play in sync with %1"
+msgstr ""
+
+#: plasmoid/package/contents/ui/SpeakersView.qml:107
+msgid "Turn on"
+msgstr ""
+
+#: plasmoid/package/contents/ui/SpeakersView.qml:107
+msgid "Turn off"
+msgstr ""
+
+#: plasmoid/package/contents/ui/SpeakersView.qml:127
+msgid "No speakers"
+msgstr ""
+
+#: plasmoid/package/contents/ui/VolumeRow.qml:41
+msgid "Unmute"
+msgstr ""
+
+#: plasmoid/package/contents/ui/VolumeRow.qml:41
+msgid "Mute"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:29
+msgid "Server"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:34
+msgid "Server address:"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:42
+msgid "Access token:"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:44
+msgid "Long-lived token"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:53
+msgid "Create a long-lived token in the Music Assistant web interface (profile picture at the bottom left → Profile → long-lived tokens), or log in below to create one automatically."
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:57
+msgid "Status:"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:70
+msgid "Connected to Music Assistant %1 – %2 players"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:72
+msgid "The server rejected the token: %1"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:73
+msgid "Enter server address and token"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:74
+msgid "Logging in…"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:76
+msgid "Cannot connect: %1"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:76
+msgid "Connecting…"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:77
+msgid "Disconnected"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:85
+msgid "Create a token by logging in"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:90
+msgid "Username:"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:95
+msgid "Password:"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:102
+msgid "Log in and create token"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:110
+msgid "KDE Plasma widget"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:116
+msgid "Token created. Click Apply to save it."
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:143
+msgid "Username and password are only used once to create the token and are not stored. When Music Assistant runs as a Home Assistant add-on, create the token in the Music Assistant web interface instead."
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:148
+msgid "Behavior"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:153
+msgid "Default speaker:"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:157
+msgid "Whichever is playing"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:169
+msgid "Switch to a speaker automatically when it starts playing"
+msgstr ""
+
+#: plasmoid/package/contents/ui/configGeneral.qml:173
+msgid "Show the current title in horizontal panels"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:70
+msgid "Not configured"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:71
+msgid "Connecting to Music Assistant…"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:73
+msgid "Login failed – please check the access token"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:74
+msgid "No players found"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:86
+msgid "Music Assistant"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:92
+msgid "Paused"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:92
+msgid "Idle"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:105
+msgid "Play/Pause"
+msgstr ""
+
+#: plasmoid/package/contents/ui/main.qml:123
+msgid "Reconnect"
+msgstr ""
