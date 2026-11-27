@@ -15,8 +15,26 @@ PlasmoidItem {
         id: ma
         serverUrl: Plasmoid.configuration.serverUrl
         token: Plasmoid.configuration.token
+        // poll every second while the popup is open or something plays, else every 5 s
+        fastPolling: root.expanded || root.playing
     }
     readonly property alias client: ma
+
+    // colors of the popup, tinted by the current artwork
+    Style {
+        id: style
+        media: root.media
+    }
+    readonly property alias style: style
+
+    // optional system notification on track changes
+    Loader {
+        active: Plasmoid.configuration.notifyTrackChange
+        source: "TrackNotifier.qml"
+        onLoaded: item.allPlayers = Qt.binding(() => Plasmoid.configuration.notifyAllPlayers)
+        onStatusChanged: if (status === Loader.Error)
+            console.warn("Music Assistant: notifications unavailable (org.kde.notification missing)")
+    }
 
     // ------------------------------------------------------------ selected player
     property string pickedId: Plasmoid.configuration.lastPlayer || Plasmoid.configuration.defaultPlayer

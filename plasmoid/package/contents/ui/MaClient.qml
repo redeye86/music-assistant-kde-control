@@ -1,11 +1,11 @@
 /*
- * Music Assistant WebSocket API client.
+ * Music Assistant API client (HTTP JSON-RPC: POST /api with a bearer token).
  *
- * Deliberately depends only on QtQuick + QtWebSockets (no Plasma imports) so it can be
- * tested headless against a mock server. SPDX-License-Identifier: MIT
+ * Uses only QtQuick and the built-in XMLHttpRequest - no QtWebSockets module needed -
+ * and polls the player/queue state. No Plasma imports, so it can be tested headless
+ * against a mock server. SPDX-License-Identifier: MIT
  */
 import QtQuick
-import QtWebSockets
 
 Item {
     id: client
@@ -14,9 +14,14 @@ Item {
     property string serverUrl: ""
     property string token: ""
     property bool connectionEnabled: true
+    // poll every second while true (popup open / playing), otherwise every `slowInterval` ms
+    property bool fastPolling: true
+    property int fastInterval: 1000
+    property int slowInterval: 5000
+    property int requestTimeout: 10000
 
     // ---------------------------------------------------------------- state (read-only for users)
-    // "disconnected" | "connecting" | "authenticating" | "connected" | "authFailed" | "notConfigured"
+    // "disconnected" | "connecting" | "connected" | "authFailed" | "notConfigured"
     property string status: "disconnected"
     readonly property bool connected: status === "connected"
     property string lastError: ""
@@ -30,14 +35,17 @@ Item {
     property var playerIds: []
     // bumps on every player/queue change; bind to it to re-evaluate derived values
     property int revision: 0
-    // bumps when the items of a queue change: the queue id
+    // the items of a queue (probably) changed
     signal queueItemsChanged(string queueId)
     signal commandFailed(string command, string message)
 
     // ---------------------------------------------------------------- internals
-    property var _pending: ({})
-    property int _nextId: 1
+    property int _generation: 0      // bumps on reconnect; stale responses are dropped
     property int _retryDelay: 2000
+    property bool _polling: false
+    property string _lastPlayersJson: ""
+    property string _lastQueuesJson: ""
+    property var _requests: []       // in-flight XMLHttpRequests with start times
 
     readonly property string baseUrl: {
         let u = serverUrl.trim();
@@ -45,15 +53,15 @@ Item {
         if (u.length && u.indexOf("://") < 0) u = "http://" + u;
         return u;
     }
-    readonly property string wsUrl: baseUrl.replace(/^http/, "ws") + "/ws"
 
     function _canConnect() {
         return connectionEnabled && baseUrl.length > 0 && token.length > 0;
     }
 
     function reconnect() {
-        reconnectTimer.stop();
-        socket.active = false;
+        retryTimer.stop();
+        _generation++;
+        _abortAll();
         _reset();
         if (!_canConnect()) {
             status = connectionEnabled ? "notConfigured" : "disconnected";
@@ -61,124 +69,179 @@ Item {
         }
         _retryDelay = 2000;
         status = "connecting";
-        socket.url = wsUrl;
-        socket.active = true;
+        _connect();
     }
 
     function _reset() {
-        for (const id in _pending) {
-            const p = _pending[id];
-            if (p.reject) p.reject("connection closed");
-        }
-        _pending = {};
         // ids first: views index `players` by these ids
         playerIds = [];
         players = {};
         queues = {};
         serverInfo = null;
+        _lastPlayersJson = "";
+        _lastQueuesJson = "";
+        _polling = false;
         revision++;
     }
 
-    function _scheduleReconnect() {
-        if (!_canConnect() || status === "authFailed") return;
-        status = "connecting";
-        reconnectTimer.interval = _retryDelay;
-        _retryDelay = Math.min(_retryDelay * 2, 60000);
-        reconnectTimer.restart();
+    function _abortAll() {
+        const reqs = _requests;
+        _requests = [];
+        for (const r of reqs) {
+            r.aborted = true;
+            try { r.xhr.abort(); } catch (e) {}
+        }
+    }
+
+    /*
+     * Low level HTTP request. done(status, parsedBodyOrNull, rawText); status 0 = network error.
+     */
+    function _http(method, path, body, authToken, done) {
+        const xhr = new XMLHttpRequest();
+        const entry = { xhr: xhr, started: Date.now(), aborted: false };
+        _requests.push(entry);
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return;
+            const idx = client._requests.indexOf(entry);
+            if (idx >= 0) client._requests.splice(idx, 1);
+            if (entry.aborted) return;
+            let data = null;
+            try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (e) { data = null; }
+            done(xhr.status, data, xhr.responseText);
+        };
+        xhr.open(method, baseUrlFor(path));
+        xhr.setRequestHeader("Content-Type", "application/json");
+        if (authToken) xhr.setRequestHeader("Authorization", "Bearer " + authToken);
+        xhr.send(body === null ? "" : JSON.stringify(body));
+    }
+
+    function baseUrlFor(path) {
+        return path.indexOf("://") > 0 ? path : baseUrl + path;
+    }
+
+    function _errorText(status, data, raw) {
+        if (data && data.details) return String(data.details);
+        if (status === 0) return "Server not reachable";
+        return "HTTP " + status + (raw && raw.length < 200 ? ": " + raw : "");
     }
 
     /*
      * Send a command. `callback(result)` on success, `errorCallback(message)` on failure.
      */
     function command(cmd, args, callback, errorCallback) {
-        if (socket.status !== WebSocket.Open) {
-            if (errorCallback) errorCallback("not connected");
+        if (!_canConnect()) {
+            if (errorCallback) errorCallback("not configured");
             return;
         }
-        const id = String(_nextId++);
-        const entry = { cmd: cmd, resolve: callback || null, reject: errorCallback || null, partial: null };
-        const p = _pending;
-        p[id] = entry;
-        socket.sendTextMessage(JSON.stringify({ message_id: id, command: cmd, args: args || {} }));
+        const gen = _generation;
+        _http("POST", "/api", { message_id: String(Date.now()), command: cmd, args: args || {} }, token,
+              function (st, data, raw) {
+            if (gen !== client._generation) return;
+            if (st === 200) {
+                if (callback) callback(data);
+                return;
+            }
+            if (st === 401) client._authFailed(client._errorText(st, data, raw));
+            else if (st === 0 && client.connected) client._connectionLost(client._errorText(st, data, raw));
+            if (errorCallback) errorCallback(client._errorText(st, data, raw));
+        });
     }
 
     // fire-and-forget command that reports failures through commandFailed()
     function send(cmd, args) {
-        command(cmd, args, null, function (msg) { client.commandFailed(cmd, msg); });
+        command(cmd, args, function () { client.pollSoon(); },
+                function (msg) { client.commandFailed(cmd, msg); });
     }
 
-    function _handleMessage(text) {
-        let msg;
-        try {
-            msg = JSON.parse(text);
-        } catch (e) {
-            console.warn("MaClient: invalid JSON", e);
-            return;
-        }
-        if (msg.server_id !== undefined && msg.schema_version !== undefined) {
-            serverInfo = msg;
-            if (msg.schema_version < 28) {
-                // servers before Music Assistant 2.7 have no authentication
-                status = "connected";
-                lastError = "";
-                _retryDelay = 2000;
-                _fetchInitialState();
+    function _connect() {
+        const gen = _generation;
+        // server info is public; it tells us the server is there at all
+        _http("GET", "/info", null, "", function (st, data, raw) {
+            if (gen !== client._generation) return;
+            if (st !== 200 || !data) {
+                client._connectionLost(client._errorText(st, data, raw));
                 return;
             }
-            status = "authenticating";
-            command("auth", { token: token }, function (result) {
-                if (!result) {
-                    _authFailed("Authentication failed");
-                    return;
-                }
-                status = "connected";
-                lastError = "";
-                _retryDelay = 2000;
-                _fetchInitialState();
-            }, function (err) { _authFailed(err); });
-            return;
-        }
-        if (msg.message_id !== undefined) {
-            const entry = _pending[msg.message_id];
-            if (!entry) return;
-            if (msg.error_code !== undefined) {
-                delete _pending[msg.message_id];
-                if (entry.reject) entry.reject(msg.details || ("error " + msg.error_code));
-                return;
-            }
-            if (msg.partial) {
-                entry.partial = (entry.partial || []).concat(msg.result || []);
-                return;
-            }
-            delete _pending[msg.message_id];
-            let result = msg.result;
-            if (entry.partial) result = entry.partial.concat(result || []);
-            if (entry.resolve) entry.resolve(result);
-            return;
-        }
-        if (msg.event !== undefined) _handleEvent(msg.event, msg.object_id, msg.data);
+            client.serverInfo = data;
+            client.poll();
+        });
     }
 
     function _authFailed(err) {
+        _generation++;
+        _abortAll();
         lastError = String(err);
         status = "authFailed";
-        socket.active = false;
+        retryTimer.stop();
     }
 
-    function _fetchInitialState() {
-        command("players/all", {}, function (list) {
+    function _connectionLost(err) {
+        lastError = String(err);
+        if (status === "authFailed") return;
+        const wasConnected = connected;
+        _generation++;
+        _abortAll();
+        _reset();
+        if (wasConnected) console.warn("MaClient: connection lost:", err);
+        if (!_canConnect()) return;
+        status = "connecting";
+        retryTimer.interval = _retryDelay;
+        _retryDelay = Math.min(_retryDelay * 2, 30000);
+        retryTimer.restart();
+    }
+
+    // fetch players and queues once
+    function poll() {
+        if (_polling || !_canConnect() || status === "authFailed") return;
+        _polling = true;
+        const gen = _generation;
+        let left = 2;
+        let gotPlayers = null, gotQueues = null;
+        const finish = function () {
+            if (--left > 0 || gen !== client._generation) return;
+            client._polling = false;
+            if (gotPlayers === null || gotQueues === null) return;
+            client._applyState(gotPlayers, gotQueues);
+            if (client.status !== "connected") {
+                client.status = "connected";
+                client.lastError = "";
+                client._retryDelay = 2000;
+            }
+        };
+        command("players/all", {}, function (list) { gotPlayers = list || []; finish(); },
+                function () { finish(); });
+        command("player_queues/all", {}, function (list) { gotQueues = list || []; finish(); },
+                function () { finish(); });
+    }
+
+    function pollSoon() {
+        soonTimer.restart();
+    }
+
+    function _applyState(playerList, queueList) {
+        const pj = JSON.stringify(playerList);
+        const qj = JSON.stringify(queueList);
+        if (pj === _lastPlayersJson && qj === _lastQueuesJson) return;
+        if (qj !== _lastQueuesJson) {
+            const old = queues;
             const map = {};
-            for (const p of (list || [])) map[p.player_id] = p;
+            for (const q of queueList) {
+                map[q.queue_id] = q;
+                const o = old[q.queue_id];
+                if (o && (o.items !== q.items || o.current_index !== q.current_index))
+                    queueItemsChanged(q.queue_id);
+            }
+            queues = map;
+        }
+        if (pj !== _lastPlayersJson) {
+            const map = {};
+            for (const p of playerList) map[p.player_id] = p;
             players = map;
             _updatePlayerIds();
-            revision++;
-        });
-        command("player_queues/all", {}, function (list) {
-            const map = {};
-            for (const q of (list || [])) map[q.queue_id] = q;
-            queues = map;
-            revision++;
-        });
+        }
+        _lastPlayersJson = pj;
+        _lastQueuesJson = qj;
+        revision++;
     }
 
     function _isVisible(p) {
@@ -190,44 +253,6 @@ Item {
         const ids = Object.keys(players).filter(id => _isVisible(players[id]));
         ids.sort((a, b) => String(players[a].name).localeCompare(String(players[b].name)));
         if (JSON.stringify(ids) !== JSON.stringify(playerIds)) playerIds = ids;
-    }
-
-    function _handleEvent(event, objectId, data) {
-        switch (event) {
-        case "player_added":
-        case "player_updated":
-            if (!data || !data.player_id) return;
-            players[data.player_id] = data;
-            _updatePlayerIds();
-            revision++;
-            break;
-        case "player_removed": {
-            const id = objectId || (data && data.player_id);
-            delete players[id];
-            delete queues[id];
-            _updatePlayerIds();
-            revision++;
-            break;
-        }
-        case "queue_added":
-        case "queue_updated":
-            if (!data || !data.queue_id) return;
-            queues[data.queue_id] = data;
-            revision++;
-            break;
-        case "queue_time_updated":
-            if (queues[objectId]) {
-                queues[objectId].elapsed_time = Number(data);
-                queues[objectId].elapsed_time_last_updated = Date.now() / 1000;
-                revision++;
-            }
-            break;
-        case "queue_items_updated":
-            queueItemsChanged(objectId || "");
-            break;
-        default:
-            break;
-        }
     }
 
     // ---------------------------------------------------------------- derived helpers
@@ -359,13 +384,19 @@ Item {
     }
 
     function playIndex(queueId, index) { send("player_queues/play_index", { queue_id: queueId, index: index }); }
-    function deleteQueueItem(queueId, itemId) { send("player_queues/delete_item", { queue_id: queueId, item_id_or_index: itemId }); }
-    function clearQueue(queueId) { send("player_queues/clear", { queue_id: queueId }); }
+    function _sendQueueChange(queueId, cmd, args) {
+        command(cmd, args, function () { client.queueItemsChanged(queueId); client.pollSoon(); },
+                function (msg) { client.commandFailed(cmd, msg); });
+    }
+    function deleteQueueItem(queueId, itemId) { _sendQueueChange(queueId, "player_queues/delete_item", { queue_id: queueId, item_id_or_index: itemId }); }
+    function clearQueue(queueId) { _sendQueueChange(queueId, "player_queues/clear", { queue_id: queueId }); }
 
-    function playMedia(queueId, uri, option) {
+    // startItem: uri of a track inside `uri` (album/playlist) to start from
+    function playMedia(queueId, uri, option, startItem) {
         const args = { queue_id: queueId, media: uri };
         if (option) args.option = option;
-        send("player_queues/play_media", args);
+        if (startItem) args.start_item = startItem;
+        _sendQueueChange(queueId, "player_queues/play_media", args);
     }
 
     function setMembers(targetId, add, remove) {
@@ -382,14 +413,88 @@ Item {
     }
 
     function fetchFavorites(callback) {
-        const result = { radios: [], playlists: [], albums: [] };
-        let left = 3;
+        const result = { radios: [], playlists: [], albums: [], artists: [], tracks: [] };
+        const kinds = Object.keys(result);
+        let left = kinds.length;
         const done = function () { if (--left === 0) callback(result); };
-        for (const kind of ["radios", "playlists", "albums"]) {
+        for (const kind of kinds) {
             command("music/" + kind + "/library_items", { favorite: true, limit: 50 },
                     function (items) { result[kind] = items || []; done(); },
                     function () { done(); });
         }
+    }
+
+    // one page of a library listing; kind: artists, albums, tracks, playlists, radios
+    function fetchLibrary(kind, offset, limit, callback, favoriteOnly) {
+        const args = { limit: limit || 100, offset: offset || 0, order_by: "sort_name" };
+        if (favoriteOnly) args.favorite = true;
+        command("music/" + kind + "/library_items", args, function (items) { callback(items || []); },
+                function () { callback(null); });
+    }
+
+    function fetchRecentlyPlayed(callback) {
+        command("music/recently_played_items",
+                { limit: 30, media_types: ["track", "album", "playlist", "radio", "artist"] },
+                function (items) { callback(items || []); }, function () { callback(null); });
+    }
+
+    // contents of an artist, album or playlist; callback(list of {kind, items})
+    function fetchChildren(item, callback) {
+        const args = { item_id: String(item.item_id), provider_instance_id_or_domain: item.provider || "library" };
+        const one = function (cmd, kind, done) {
+            command(cmd, args, function (items) { done({ kind: kind, items: items || [] }); },
+                    function () { done({ kind: kind, items: [] }); });
+        };
+        switch (item.media_type) {
+        case "album":
+            one("music/albums/album_tracks", "track", function (g) { callback([g]); });
+            break;
+        case "playlist":
+            one("music/playlists/playlist_tracks", "track", function (g) { callback([g]); });
+            break;
+        case "artist": {
+            const out = [null, null];
+            let left = 2;
+            const done = function () { if (--left === 0) callback(out); };
+            one("music/artists/artist_albums", "album", function (g) { out[0] = g; done(); });
+            one("music/artists/artist_tracks", "track", function (g) { out[1] = g; done(); });
+            break;
+        }
+        default:
+            callback([]);
+        }
+    }
+
+    function fetchItem(uri, callback) {
+        command("music/item_by_uri", { uri: uri }, callback, function () { callback(null); });
+    }
+
+    // add to / remove from favorites; done(ok) afterwards
+    function setFavorite(item, favorite, done) {
+        const ok = function () { if (done) done(true); };
+        const fail = function (msg) { client.commandFailed("favorite", msg); if (done) done(false); };
+        if (favorite) {
+            command("music/favorites/add_item", { item: item.uri }, ok, fail);
+        } else if (item.provider === "library") {
+            command("music/favorites/remove_item",
+                    { media_type: item.media_type, library_item_id: item.item_id }, ok, fail);
+        } else {
+            // provider items carry no library id; newer servers can do it by uri
+            command("music/favorites/set_item", { item: item.uri, favorite: false }, ok, fail);
+        }
+    }
+
+    // move what a queue is playing to another player
+    function transferQueue(sourceQueueId, targetQueueId) {
+        command("player_queues/transfer",
+                { source_queue_id: sourceQueueId, target_queue_id: targetQueueId, auto_play: true },
+                function () { client.queueItemsChanged(targetQueueId); client.pollSoon(); },
+                function (msg) { client.commandFailed("player_queues/transfer", msg); });
+    }
+
+    function moveQueueItem(queueId, itemId, shift) {
+        _sendQueueChange(queueId, "player_queues/move_item",
+                         { queue_id: queueId, queue_item_id: itemId, pos_shift: shift });
     }
 
     function search(text, callback) {
@@ -405,10 +510,13 @@ Item {
         }
         if (!img && item && item.media_item) return imageUrl(item.media_item, size);
         if (!img) return "";
-        if (img.proxy_id) return baseUrl + "/imageproxy/" + img.proxy_id + "?size=" + (size || 256);
+        // the server only accepts these sizes (0 = original)
+        const sizes = [80, 160, 256, 512, 1024];
+        size = sizes.find(s => s >= (size || 256)) || 1024;
+        if (img.proxy_id) return baseUrl + "/imageproxy/" + img.proxy_id + "?size=" + size;
         if (img.remotely_accessible) return img.path;
         return baseUrl + "/imageproxy?path=" + encodeURIComponent(encodeURIComponent(img.path))
-            + "&provider=" + encodeURIComponent(img.provider) + "&size=" + (size || 256);
+            + "&provider=" + encodeURIComponent(img.provider) + "&size=" + size;
     }
 
     /*
@@ -420,117 +528,65 @@ Item {
         let base = url.trim();
         while (base.endsWith("/")) base = base.slice(0, -1);
         if (base.indexOf("://") < 0) base = "http://" + base;
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", base + "/auth/login");
-        xhr.setRequestHeader("Content-Type", "application/json");
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== XMLHttpRequest.DONE) return;
-            if (xhr.status === 401) { errorCallback("Invalid username or password"); return; }
-            if (xhr.status !== 200) { errorCallback("Login failed (HTTP " + xhr.status + ")"); return; }
-            let data;
-            try { data = JSON.parse(xhr.responseText); } catch (e) { errorCallback("Invalid server response"); return; }
+        _http("POST", base + "/auth/login",
+              { username: username, password: password,
+                credentials: { username: username, password: password } }, "",
+              function (st, data, raw) {
+            if (st === 401) { errorCallback("Invalid username or password"); return; }
+            if (st === 0) { errorCallback("Server not reachable"); return; }
+            if (st !== 200 || !data) { errorCallback("Login failed (HTTP " + st + ")"); return; }
             const sessionToken = data.token || data.access_token;
             if (!sessionToken) { errorCallback("No token in server response"); return; }
-            const helper = tokenSocketComponent.createObject(client, {
-                url: base.replace(/^http/, "ws") + "/ws",
-                sessionToken: sessionToken,
-                tokenName: tokenName,
+            client._http("POST", base + "/api",
+                         { message_id: "t", command: "auth/token/create", args: { name: tokenName } },
+                         sessionToken, function (st2, data2, raw2) {
+                if (st2 === 200 && data2) callback(String(data2));
+                else errorCallback(client._errorText(st2, data2, raw2));
             });
-            helper.finished.connect(function (ok, value) {
-                helper.destroy();
-                if (ok) callback(value); else errorCallback(value);
-            });
-            helper.active = true;
-        };
-        xhr.send(JSON.stringify({ username: username, password: password,
-                                  credentials: { username: username, password: password } }));
-    }
-
-    Component {
-        id: tokenSocketComponent
-        WebSocket {
-            id: ts
-            property string sessionToken
-            property string tokenName
-            property int step: 0
-            signal finished(bool ok, string value)
-            active: false
-            onTextMessageReceived: function (text) {
-                const msg = JSON.parse(text);
-                if (step === 0 && msg.server_id !== undefined) {
-                    step = 1;
-                    sendTextMessage(JSON.stringify({ message_id: "a", command: "auth", args: { token: sessionToken } }));
-                } else if (step === 1 && msg.message_id === "a") {
-                    if (msg.error_code !== undefined || !msg.result) { finished(false, msg.details || "Authentication failed"); return; }
-                    step = 2;
-                    sendTextMessage(JSON.stringify({ message_id: "t", command: "auth/token/create", args: { name: tokenName } }));
-                } else if (step === 2 && msg.message_id === "t") {
-                    step = 3;
-                    if (msg.error_code !== undefined) finished(false, msg.details || "Could not create token");
-                    else finished(true, String(msg.result));
-                    active = false;
-                }
-            }
-            onStatusChanged: function (st) {
-                if ((st === WebSocket.Error || st === WebSocket.Closed) && step < 3) {
-                    step = 3;
-                    finished(false, errorString || "Connection failed");
-                }
-            }
-        }
+        });
     }
 
     // ---------------------------------------------------------------- plumbing
-    WebSocket {
-        id: socket
-        active: false
-        onTextMessageReceived: function (message) { client._handleMessage(message); }
-        onStatusChanged: function (st) {
-            if (st === WebSocket.Error) {
-                client.lastError = errorString;
-                console.warn("MaClient: websocket error:", errorString);
-            }
-            if (st === WebSocket.Error || st === WebSocket.Closed) {
-                const wasAuthFailed = client.status === "authFailed";
-                active = false;
-                client._reset();
-                if (!wasAuthFailed) client._scheduleReconnect();
-            }
-        }
-    }
-
     Timer {
-        id: reconnectTimer
-        repeat: false
-        onTriggered: {
-            if (!client._canConnect()) return;
-            socket.url = client.wsUrl;
-            socket.active = true;
-        }
-    }
-
-    // application-level keepalive: detects dead connections (e.g. after suspend)
-    Timer {
-        interval: 30000
+        id: pollTimer
+        interval: client.fastPolling ? client.fastInterval : client.slowInterval
         repeat: true
         running: client.connected
-        property bool waiting: false
+        onTriggered: client.poll()
+    }
+
+    // a quick refresh shortly after a command
+    Timer {
+        id: soonTimer
+        interval: 250
+        onTriggered: client.poll()
+    }
+
+    Timer {
+        id: retryTimer
+        repeat: false
+        onTriggered: if (client._canConnect()) client._connect()
+    }
+
+    // abort requests that hang (e.g. server gone after suspend)
+    Timer {
+        interval: 2000
+        repeat: true
+        running: client.status === "connected" || client.status === "connecting"
         onTriggered: {
-            if (waiting) {
-                console.warn("MaClient: server not responding, reconnecting");
-                waiting = false;
-                client.reconnect();
-                return;
+            const now = Date.now();
+            for (const r of client._requests.slice()) {
+                if (now - r.started > client.requestTimeout) {
+                    try { r.xhr.abort(); } catch (e) {}
+                }
             }
-            waiting = true;
-            const t = this;
-            client.command("info", {}, function () { t.waiting = false; }, function () { t.waiting = false; });
         }
     }
 
     onServerUrlChanged: reconnectDebounce.restart()
     onTokenChanged: reconnectDebounce.restart()
     onConnectionEnabledChanged: reconnectDebounce.restart()
+    onFastPollingChanged: if (fastPolling && connected) poll()
     Component.onCompleted: reconnect()
 
     Timer {

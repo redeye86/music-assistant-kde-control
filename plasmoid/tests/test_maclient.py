@@ -103,6 +103,17 @@ def call(obj, name: str, *args):
     return value
 
 
+POLL_COMMANDS = {"players/all", "player_queues/all"}
+
+
+def last_cmd(mock) -> tuple[str, dict]:
+    """The most recent command that is not part of the state polling."""
+    for cmd in reversed(mock.commands):
+        if cmd[0] not in POLL_COMMANDS:
+            return cmd
+    return ("", {})
+
+
 def prop(obj, name: str):
     value = obj.property(name)
     # QJSValue / QVariant maps arrive as Python objects already in PySide6
@@ -139,11 +150,11 @@ def test_events_and_commands(app, server) -> None:
 
     call(c, "playPause", "kitchen")
     qwait(lambda: (call(c, "player", "kitchen") or {}).get("playback_state") == "paused")
-    assert server.mock.commands[-1] == ("players/cmd/play_pause", {"player_id": "kitchen"})
+    assert last_cmd(server.mock) == ("players/cmd/play_pause", {"player_id": "kitchen"})
 
     call(c, "seek", "kitchen", 42.4)
-    qwait(lambda: server.mock.commands[-1][0] == "player_queues/seek")
-    assert server.mock.commands[-1][1] == {"queue_id": "kitchen", "position": 42}
+    qwait(lambda: last_cmd(server.mock)[0] == "player_queues/seek")
+    assert last_cmd(server.mock)[1] == {"queue_id": "kitchen", "position": 42}
     qwait(lambda: abs(call(c, "elapsed", "kitchen", None) - 42) < 1)
 
     call(c, "setVolume", "kitchen", 61.6)
@@ -162,13 +173,13 @@ def test_grouping_uses_group_volume(app, server) -> None:
     c = make_client(app, server.mock.base_url, "tok")
     qwait(lambda: len(prop(c, "playerIds") or []) == 3)
     call(c, "setMembers", "kitchen", ["office"], [])
-    qwait(lambda: call(c, "player", "office").get("synced_to") == "kitchen")
+    qwait(lambda: (call(c, "player", "office") or {}).get("synced_to") == "kitchen")
     kitchen = call(c, "player", "kitchen")
     assert call(c, "usesGroupVolume", kitchen) is True
     call(c, "setVolume", "kitchen", 10)
-    qwait(lambda: server.mock.commands[-1][0] == "players/cmd/group_volume")
+    qwait(lambda: last_cmd(server.mock)[0] == "players/cmd/group_volume")
     call(c, "setMembers", "kitchen", [], ["office"])
-    qwait(lambda: call(c, "player", "office").get("synced_to") is None)
+    qwait(lambda: (call(c, "player", "office") or {}).get("synced_to") is None)
 
 
 def test_queue_items_and_favorites(app, server) -> None:
@@ -225,10 +236,24 @@ def test_login_creates_long_lived_token(app, server) -> None:
     qwait(lambda: prop(c, "status") == "connected")
 
 
-def test_reconnects_after_server_drop(app, server) -> None:
+def test_reconnects_after_server_outage(app, server) -> None:
     c = make_client(app, server.mock.base_url, "tok")
     qwait(lambda: prop(c, "status") == "connected")
-    server.call(server.mock.close_all_clients)
-    qwait(lambda: prop(c, "status") != "connected")
+    server.mock.http_down = True
+    qwait(lambda: prop(c, "status") == "connecting", timeout=5)
+    assert prop(c, "playerIds") == []
+    server.mock.http_down = False
     qwait(lambda: prop(c, "status") == "connected", timeout=10)
     qwait(lambda: len(prop(c, "playerIds") or []) == 3)
+
+
+def test_no_websocket_module_needed() -> None:
+    text = CLIENT_QML.read_text()
+    assert "QtWebSockets" not in text.split("*/", 1)[1]
+
+
+def test_token_change_reconnects(app, server) -> None:
+    c = make_client(app, server.mock.base_url, "wrong")
+    qwait(lambda: prop(c, "status") == "authFailed")
+    c.setProperty("token", "tok")
+    qwait(lambda: prop(c, "status") == "connected")

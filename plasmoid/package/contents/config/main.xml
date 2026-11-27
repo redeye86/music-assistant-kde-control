@@ -16,6 +16,10 @@
             <label>Player id selected when the widget starts (empty: the one that is playing)</label>
             <default></default>
         </entry>
+        <entry name="libraryGrid" type="Bool">
+            <label>Show the library as a grid of covers instead of a list</label>
+            <default>true</default>
+        </entry>
         <entry name="lastPlayer" type="String">
             <label>Last player picked in the widget (internal)</label>
             <default></default>
@@ -26,6 +30,26 @@
         </entry>
         <entry name="showTitleInPanel" type="Bool">
             <label>Show the current title next to the icon in horizontal panels</label>
+            <default>true</default>
+        </entry>
+        <entry name="showArtistInPanel" type="Bool">
+            <label>Show the artist after the title in horizontal panels</label>
+            <default>false</default>
+        </entry>
+        <entry name="showControlsInPanel" type="Bool">
+            <label>Show play/pause and next buttons in horizontal panels</label>
+            <default>true</default>
+        </entry>
+        <entry name="showProgressInPanel" type="Bool">
+            <label>Show a thin progress bar under the panel item</label>
+            <default>true</default>
+        </entry>
+        <entry name="notifyTrackChange" type="Bool">
+            <label>Show a system notification when the track changes</label>
+            <default>false</default>
+        </entry>
+        <entry name="notifyAllPlayers" type="Bool">
+            <label>Notify for all speakers instead of only the selected one</label>
             <default>false</default>
         </entry>
     </group>

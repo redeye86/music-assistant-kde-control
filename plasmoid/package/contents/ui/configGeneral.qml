@@ -13,6 +13,11 @@ KCM.SimpleKCM {
     property string cfg_defaultPlayer
     property alias cfg_followPlaying: followBox.checked
     property alias cfg_showTitleInPanel: titleBox.checked
+    property alias cfg_showArtistInPanel: artistBox.checked
+    property alias cfg_showControlsInPanel: controlsBox.checked
+    property alias cfg_showProgressInPanel: progressBox.checked
+    property alias cfg_notifyTrackChange: notifyBox.checked
+    property alias cfg_notifyAllPlayers: notifyAllBox.checked
     // internal entries, not edited here
     property string cfg_lastPlayer
 
@@ -53,6 +58,15 @@ KCM.SimpleKCM {
             text: i18n("Create a long-lived token in the Music Assistant web interface (profile picture at the bottom left → Profile → long-lived tokens), or log in below to create one automatically.")
         }
 
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.8
+            text: i18n("The MPRIS bridge (media keys, system tray media controls) uses these settings automatically.")
+        }
+
         RowLayout {
             Kirigami.FormData.label: i18n("Status:")
             spacing: Kirigami.Units.smallSpacing
@@ -71,7 +85,6 @@ KCM.SimpleKCM {
                                     probe.serverInfo ? probe.serverInfo.server_version : "?", probe.playerIds.length);
                     case "authFailed": return i18n("The server rejected the token: %1", probe.lastError);
                     case "notConfigured": return i18n("Enter server address and token");
-                    case "authenticating": return i18n("Logging in…");
                     case "connecting":
                         return probe.lastError ? i18n("Cannot connect: %1", probe.lastError) : i18n("Connecting…");
                     default: return i18n("Disconnected");
@@ -168,9 +181,75 @@ KCM.SimpleKCM {
             id: followBox
             text: i18n("Switch to a speaker automatically when it starts playing")
         }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Panel")
+        }
         QQC2.CheckBox {
             id: titleBox
-            text: i18n("Show the current title in horizontal panels")
+            Kirigami.FormData.label: i18n("Horizontal panels:")
+            text: i18n("Show the current title")
+        }
+        QQC2.CheckBox {
+            id: artistBox
+            enabled: titleBox.checked
+            text: i18n("Show the artist after the title")
+        }
+        QQC2.CheckBox {
+            id: controlsBox
+            text: i18n("Show play/pause and next buttons")
+        }
+        QQC2.CheckBox {
+            id: progressBox
+            text: i18n("Show the track progress")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Notifications")
+        }
+        QQC2.CheckBox {
+            id: notifyBox
+            Kirigami.FormData.label: i18n("Track change:")
+            text: i18n("Show a system notification")
+        }
+        QQC2.RadioButton {
+            enabled: notifyBox.checked
+            text: i18n("Only for the selected speaker")
+            checked: !notifyAllBox.checked
+            onToggled: notifyAllBox.checked = !checked
+        }
+        QQC2.RadioButton {
+            id: notifyAllBox
+            enabled: notifyBox.checked
+            text: i18n("For all speakers")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("This PC as a speaker")
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            text: i18n("Music Assistant can also play on this PC. The quickest way is to open the Music Assistant web interface in a browser and play there. For a speaker that runs in the background, install the Sendspin player (for example with \"uv tool install sendspin\" or \"pipx install sendspin\") and start it with \"sendspin daemon\".")
+        }
+        RowLayout {
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.Button {
+                text: i18n("Open web interface")
+                icon.name: "internet-web-browser"
+                enabled: probe.baseUrl.length > 0
+                onClicked: Qt.openUrlExternally(probe.baseUrl)
+            }
+            QQC2.Button {
+                text: i18n("Sendspin guide")
+                icon.name: "help-contents"
+                onClicked: Qt.openUrlExternally("https://music-assistant.io/player-support/sendspin/")
+            }
         }
     }
 }

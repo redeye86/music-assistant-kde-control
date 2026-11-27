@@ -83,6 +83,11 @@ def _player(player_id: str, name: str, **extra: Any) -> dict[str, Any]:
     return base
 
 
+def _images(key: str) -> dict[str, Any]:
+    return {"images": [{"type": "thumb", "path": key, "provider": "library",
+                        "proxy_id": key, "remotely_accessible": False}]}
+
+
 def _track(n: int) -> dict[str, Any]:
     return {
         "item_id": str(n),
@@ -122,6 +127,9 @@ class MockMusicAssistant:
         self.queues: dict[str, dict[str, Any]] = {}
         self.queue_items: dict[str, list[dict[str, Any]]] = {}
         self.base_url = ""
+        # simulate an unreachable server for the HTTP API (tests)
+        self.http_down = False
+        self.library: dict[str, list[dict[str, Any]]] = {}
         self._seed()
 
     # ------------------------------------------------------------------ fixture data
@@ -150,6 +158,23 @@ class MockMusicAssistant:
                 "next_item": None,
             }
             self.queue_items[pid] = []
+        artists = [{"item_id": str(n), "provider": "library", "name": f"Artist {n}",
+                    "uri": f"library://artist/{n}", "media_type": "artist",
+                    "favorite": False} for n in range(1, 4)]
+        self.library = {
+            "artists": artists,
+            "albums": [{"item_id": str(n), "provider": "library", "name": f"Album {n}",
+                        "uri": f"library://album/{n}", "media_type": "album", "favorite": False,
+                        "artists": [artists[(n - 1) % 3]], "metadata": _images(f"album{n}")}
+                       for n in range(1, 6)],
+            "tracks": [dict(_track(n), favorite=False) for n in range(1, 8)],
+            "playlists": [{"item_id": "pl1", "provider": "library", "name": "Mock Playlist",
+                           "uri": "library://playlist/pl1", "media_type": "playlist",
+                           "favorite": True, "owner": "admin",
+                           "metadata": _images("playlist1")}],
+            "radios": [{"item_id": "r1", "provider": "library", "name": "Mock Radio",
+                        "uri": "library://radio/r1", "media_type": "radio", "favorite": True}],
+        }
 
     def start_playing(self, player_id: str, n_items: int = 5, index: int = 0) -> None:
         """Put a player into 'playing a queue' state (used by tests)."""
@@ -188,6 +213,13 @@ class MockMusicAssistant:
             "queue_item_id": item["queue_item_id"],
             "source_id": player_id,
         }
+
+    def _item_by_uri(self, uri: str) -> dict[str, Any]:
+        for items in self.library.values():
+            for i in items:
+                if i["uri"] == uri:
+                    return i
+        raise ValueError(f"unknown uri {uri}")
 
     def _set_state(self, player_id: str, state: str) -> None:
         p = self.players[player_id]
@@ -283,13 +315,46 @@ class MockMusicAssistant:
                 self.start_playing(args["queue_id"], 3)
                 await self.push_all(args["queue_id"])
                 return None
-            case "music/radios/library_items":
-                return [{"item_id": "r1", "provider": "library", "name": "Mock Radio",
-                         "uri": "library://radio/r1", "media_type": "radio", "favorite": True}]
-            case "music/playlists/library_items":
-                return [{"item_id": "pl1", "provider": "library", "name": "Mock Playlist",
-                         "uri": "library://playlist/pl1", "media_type": "playlist",
-                         "favorite": True}]
+            case cmd if cmd.startswith("music/") and cmd.endswith("/library_items"):
+                kind = cmd.split("/")[1]
+                items = self.library.get(kind, [])
+                if args.get("favorite"):
+                    items = [i for i in items if i.get("favorite")]
+                offset = int(args.get("offset", 0))
+                return items[offset: offset + int(args.get("limit", 500))]
+            case "music/albums/album_tracks" | "music/playlists/playlist_tracks":
+                return [_track(n) for n in range(1, 5)]
+            case "music/artists/artist_albums":
+                return [a for a in self.library["albums"] if a["artists"][0]["item_id"]
+                        == args["item_id"]]
+            case "music/artists/artist_tracks":
+                return [_track(n) for n in range(1, 3)]
+            case "music/item_by_uri":
+                return self._item_by_uri(args["uri"])
+            case "music/favorites/add_item":
+                item = self._item_by_uri(args["item"])
+                item["favorite"] = True
+                return None
+            case "music/favorites/remove_item":
+                uri = f"library://{args['media_type']}/{args['library_item_id']}"
+                for items in self.library.values():
+                    for i in items:
+                        if i["uri"] == uri:
+                            i["favorite"] = False
+                return None
+            case "music/recently_played_items":
+                return [{"item_id": "2", "provider": "library", "name": "Song 2",
+                         "uri": "library://track/2", "media_type": "track"},
+                        self.library["albums"][0]]
+            case "player_queues/transfer":
+                src, dst = args["source_queue_id"], args["target_queue_id"]
+                self.queue_items[dst] = [dict(i, queue_id=dst) for i in self.queue_items[src]]
+                self.queues[dst].update(active=True, items=len(self.queue_items[dst]))
+                self._set_index(dst, self.queues[src]["current_index"] or 0)
+                self._set_state(dst, "playing")
+                self._set_state(src, "idle")
+                self.queues[src]["active"] = False
+                return None
             case "auth/token/create":
                 token = f"longlived-{len(self.long_lived_tokens) + 1}"
                 self.long_lived_tokens.append(token)
@@ -308,10 +373,8 @@ class MockMusicAssistant:
             token == self.token or token in self.long_lived_tokens or token == "session-token"
         )
 
-    async def ws_handler(self, request: web.Request) -> web.WebSocketResponse:
-        ws = web.WebSocketResponse(heartbeat=30)
-        await ws.prepare(request)
-        await ws.send_str(json.dumps({
+    def server_info(self) -> dict[str, Any]:
+        return {
             "server_id": "mock-server",
             "server_version": "2.99.0-mock",
             "schema_version": SCHEMA_VERSION,
@@ -319,7 +382,40 @@ class MockMusicAssistant:
             "base_url": self.base_url,
             "homeassistant_addon": False,
             "onboard_done": True,
-        }))
+        }
+
+    async def info_handler(self, request: web.Request) -> web.Response:
+        if self.http_down:
+            return web.Response(status=503, text="down")
+        return web.json_response(self.server_info())
+
+    async def api_handler(self, request: web.Request) -> web.Response:
+        """HTTP JSON-RPC API: POST /api {message_id, command, args} with a bearer token."""
+        if self.http_down:
+            return web.Response(status=503, text="down")
+        data = await request.json()
+        mid = data.get("message_id", "unknown")
+        auth = request.headers.get("Authorization", "")
+        token = auth[7:] if auth.lower().startswith("bearer ") else None
+        if not self.valid_token(token):
+            return web.json_response(
+                {"message_id": mid, "error_code": 20 if token is None else 21,
+                 "details": "Authentication required" if token is None
+                 else "Authentication failed"},
+                status=401,
+            )
+        try:
+            result = await self.handle_command(data["command"], data.get("args") or {})
+        except Exception as err:  # noqa: BLE001
+            return web.json_response(
+                {"message_id": mid, "error_code": 999, "details": str(err)}, status=500
+            )
+        return web.json_response(result)
+
+    async def ws_handler(self, request: web.Request) -> web.WebSocketResponse:
+        ws = web.WebSocketResponse(heartbeat=30)
+        await ws.prepare(request)
+        await ws.send_str(json.dumps(self.server_info()))
         authenticated = False
         try:
             async for msg in ws:
@@ -368,6 +464,8 @@ class MockMusicAssistant:
     def app(self) -> web.Application:
         app = web.Application()
         app.router.add_get("/ws", self.ws_handler)
+        app.router.add_get("/info", self.info_handler)
+        app.router.add_post("/api", self.api_handler)
         app.router.add_post("/auth/login", self.login_handler)
         app.router.add_get("/imageproxy/{tail:.*}", self.image_handler)
         return app
