@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
@@ -10,15 +11,23 @@ PlasmaComponents3.ScrollView {
 
     readonly property var ma: root.client
     readonly property var leader: root.player
+    // queue of the selected speaker, if it has something to hand over
+    readonly property var sourceQueue: {
+        const q = (ma.revision, ma.activeQueue(root.playerId));
+        return q && q.items > 0 ? q : null;
+    }
     contentWidth: availableWidth
+    // vertical scrolling only; a horizontal bar would be pointless
+    QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
     ListView {
         id: list
+        flickableDirection: Flickable.VerticalFlick
         model: sv.ma.playerIds
         clip: true
         spacing: Kirigami.Units.smallSpacing
 
-        delegate: PlasmaComponents3.ItemDelegate {
+        delegate: QQC2.ItemDelegate {
             id: row
             required property string modelData
             readonly property var p: (sv.ma.revision, sv.ma.player(modelData))
@@ -37,7 +46,16 @@ PlasmaComponents3.ScrollView {
                                              || (p.power_control && p.power_control !== "none"))
 
             width: ListView.view.width
-            highlighted: isSelected
+
+            hoverEnabled: true
+            padding: Kirigami.Units.smallSpacing * 2
+            background: Rectangle {
+                radius: Kirigami.Units.cornerRadius * 2
+                color: row.isSelected ? root.style.accentSoft
+                     : (row.hovered ? root.style.surfaceStrong : root.style.surfaceSubtle)
+                border.width: row.visualFocus ? 2 : 0
+                border.color: root.style.accent
+            }
             onClicked: root.pick(modelData)
 
             contentItem: ColumnLayout {
@@ -50,6 +68,8 @@ PlasmaComponents3.ScrollView {
                     Kirigami.Icon {
                         Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
                         Layout.preferredHeight: Layout.preferredWidth
+                        isMask: true
+                        color: row.p && row.p.playback_state === "playing" ? root.style.accent : root.style.textSecondary
                         source: {
                             if (!row.p) return "audio-speakers";
                             if (row.p.playback_state === "playing") return "media-playback-playing";
@@ -60,17 +80,18 @@ PlasmaComponents3.ScrollView {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        PlasmaComponents3.Label {
+                        Text {
                             Layout.fillWidth: true
                             text: row.p ? row.p.name : row.modelData
-                            font.bold: row.isSelected
+                            color: root.style.text
+                            font.weight: row.isSelected ? Font.DemiBold : Font.Normal
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                         }
-                        PlasmaComponents3.Label {
+                        Text {
                             Layout.fillWidth: true
                             font: Kirigami.Theme.smallFont
-                            opacity: 0.7
+                            color: root.style.textMuted
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                             visible: text.length > 0
@@ -99,14 +120,29 @@ PlasmaComponents3.ScrollView {
                             text: i18n("Play in sync with %1", sv.leader ? sv.leader.name : "")
                         }
                     }
-                    PlasmaComponents3.ToolButton {
+                    CircleButton {
+                        visible: !!sv.sourceQueue && !row.isSelected && !row.inGroup
+                                 && !!row.p && !row.p.synced_to
+                        size: Kirigami.Units.gridUnit * 1.8
+                        iconSize: Kirigami.Units.iconSizes.small
+                        iconName: "document-send"
+                        iconColor: root.style.textMuted
+                        text: i18n("Move playback here")
+                        onClicked: {
+                            sv.ma.transferQueue(sv.sourceQueue.queue_id, row.modelData);
+                            root.pick(row.modelData);
+                        }
+                    }
+                    CircleButton {
+                        readonly property bool on: !!row.p && row.p.powered !== false
                         visible: row.hasPower
-                        icon.name: "system-shutdown"
-                        display: PlasmaComponents3.AbstractButton.IconOnly
-                        checked: !!row.p && row.p.powered !== false
-                        text: row.p && row.p.powered === false ? i18n("Turn on") : i18n("Turn off")
-                        onClicked: sv.ma.setPower(row.modelData, !(row.p && row.p.powered !== false))
-                        PlasmaComponents3.ToolTip { text: parent.text }
+                        size: Kirigami.Units.gridUnit * 1.8
+                        iconSize: Kirigami.Units.iconSizes.small
+                        iconName: "system-shutdown"
+                        variant: on ? "accent" : "plain"
+                        iconColor: root.style.textMuted
+                        text: on ? i18n("Turn off") : i18n("Turn on")
+                        onClicked: sv.ma.setPower(row.modelData, !on)
                     }
                 }
 

@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+import enum
+
+from PySide6.QtCore import Property, QEnum, QObject, Signal, Slot
+from PySide6.QtGui import QColor, QFont
 from PySide6.QtQml import (
     ListProperty,
     QmlAttached,
@@ -30,7 +33,13 @@ DEFAULT_CONFIG = {
     "defaultPlayer": "",
     "lastPlayer": "",
     "followPlaying": True,
-    "showTitleInPanel": False,
+    "showTitleInPanel": True,
+    "showArtistInPanel": False,
+    "showControlsInPanel": True,
+    "showProgressInPanel": True,
+    "libraryGrid": True,
+    "notifyTrackChange": False,
+    "notifyAllPlayers": False,
 }
 
 
@@ -198,6 +207,63 @@ class FormData(QObject):
     @staticmethod
     def qmlAttachedProperties(cls, obj):  # noqa: ARG004
         return FormDataAttached(obj)
+
+
+# ---------------------------------------------------------------- Kirigami.Theme
+class ThemeAttached(QObject):
+    changed = Signal()
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._color_set = 0
+        self._inherit = True
+
+    def _const(value):  # noqa: N805 - property factory
+        return Property(type(value), lambda self: value, constant=True)
+
+    smallFont = _const(QFont("Sans", 8))
+    defaultFont = _const(QFont("Sans", 10))
+    textColor = _const(QColor("#232629"))
+    highlightColor = _const(QColor("#3daee9"))
+    disabledTextColor = _const(QColor("#a0a4a8"))
+    alternateBackgroundColor = _const(QColor("#e0e0e0"))
+    del _const
+
+    def _gc(self):
+        return self._color_set
+
+    def _sc(self, v):
+        self._color_set = v
+        self.changed.emit()
+
+    colorSet = Property(int, _gc, _sc, notify=changed)
+
+    def _gi(self):
+        return self._inherit
+
+    def _si(self, v):
+        self._inherit = v
+        self.changed.emit()
+
+    inherit = Property(bool, _gi, _si, notify=changed)
+
+
+@QmlElement
+@QmlAttached(ThemeAttached)
+class Theme(QObject):
+    @QEnum
+    class ColorSet(enum.IntEnum):
+        View = 0
+        Window = 1
+        Button = 2
+        Selection = 3
+        Tooltip = 4
+        Complementary = 5
+        Header = 6
+
+    @staticmethod
+    def qmlAttachedProperties(cls, obj):  # noqa: ARG004
+        return ThemeAttached(obj)
 
 
 def plasmoid() -> PlasmoidAttached:

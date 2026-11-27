@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
@@ -50,62 +51,122 @@ Item {
     PlasmaComponents3.ScrollView {
         anchors.fill: parent
         contentWidth: availableWidth
+        // vertical scrolling only; a horizontal bar would be pointless
+        QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
         ListView {
             id: list
+            flickableDirection: Flickable.VerticalFlick
             model: qv.items
             clip: true
             reuseItems: true
             currentIndex: qv.currentIndex
-            highlight: PlasmaExtras.Highlight {}
-            highlightMoveDuration: 0
+            spacing: 2
 
-            delegate: PlasmaComponents3.ItemDelegate {
+            delegate: QQC2.ItemDelegate {
                 id: row
                 required property var modelData
                 required property int index
                 readonly property var mi: modelData.media_item || null
+                readonly property bool current: index === qv.currentIndex
                 width: ListView.view.width
-                highlighted: index === qv.currentIndex
+                padding: Kirigami.Units.smallSpacing * 2
+                topInset: upNext.visible ? upNext.height : 0
+                topPadding: padding + topInset
+                hoverEnabled: true
+
+                // "Up next" caption above the first upcoming track
+                Text {
+                    id: upNext
+                    visible: row.index === qv.currentIndex + 1
+                    x: row.padding
+                    height: implicitHeight + Kirigami.Units.largeSpacing
+                    verticalAlignment: Text.AlignBottom
+                    text: i18n("Up next")
+                    color: root.style.textMuted
+                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize > 0 ? Kirigami.Theme.smallFont.pixelSize : 11
+                    font.pointSize: -1
+                    font.weight: Font.DemiBold
+                    font.capitalization: Font.AllUppercase
+                    font.letterSpacing: 0.8
+                }
+
+                background: Rectangle {
+                    radius: Kirigami.Units.cornerRadius * 1.5
+                    color: row.current ? root.style.accentSoft
+                         : (row.hovered ? root.style.surfaceSubtle : "transparent")
+                    border.width: row.visualFocus ? 2 : 0
+                    border.color: root.style.accent
+                }
 
                 contentItem: RowLayout {
-                    spacing: Kirigami.Units.smallSpacing
-                    Image {
-                        Layout.preferredWidth: Kirigami.Units.iconSizes.medium
-                        Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                        source: qv.ma.imageUrl(row.modelData, 64)
-                        sourceSize.width: 64
-                        sourceSize.height: 64
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
+                    spacing: Kirigami.Units.largeSpacing
+                    Rectangle {
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.medium + 8
+                        Layout.preferredHeight: Layout.preferredWidth
+                        radius: Kirigami.Units.cornerRadius
+                        color: Qt.rgba(1, 1, 1, 0.08)
+                        clip: true
+                        Image {
+                            id: thumb
+                            anchors.fill: parent
+                            source: qv.ma.imageUrl(row.modelData, 64)
+                            sourceSize.width: 80
+                            sourceSize.height: 80
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: row.current && root.playing
+                            color: Qt.rgba(0, 0, 0, 0.45)
+                            EqualizerBars {
+                                anchors.centerIn: parent
+                                width: parent.width * 0.42
+                                height: width
+                                running: true
+                                color: root.style.accent
+                            }
+                        }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        PlasmaComponents3.Label {
+                        Text {
                             Layout.fillWidth: true
                             text: row.mi && row.mi.name ? row.mi.name : row.modelData.name
                             elide: Text.ElideRight
-                            font.bold: row.highlighted
+                            color: row.current ? root.style.accent : root.style.text
+                            font.weight: row.current ? Font.DemiBold : Font.Normal
                             textFormat: Text.PlainText
                         }
-                        PlasmaComponents3.Label {
+                        Text {
                             Layout.fillWidth: true
                             text: row.mi && row.mi.artists ? row.mi.artists.map(a => a.name).join(", ") : ""
                             visible: text.length > 0
                             elide: Text.ElideRight
-                            opacity: 0.7
+                            color: root.style.textMuted
                             font: Kirigami.Theme.smallFont
                             textFormat: Text.PlainText
                         }
                     }
-                    PlasmaComponents3.ToolButton {
-                        visible: row.hovered && row.index !== qv.currentIndex
-                        icon.name: "list-remove"
-                        display: PlasmaComponents3.AbstractButton.IconOnly
+                    CircleButton {
+                        visible: (row.hovered || activeFocus) && !row.current
+                        size: Kirigami.Units.gridUnit * 1.6
+                        iconSize: Kirigami.Units.iconSizes.small
+                        iconColor: root.style.textMuted
+                        iconName: "list-remove"
                         text: i18n("Remove from queue")
                         onClicked: qv.ma.deleteQueueItem(qv.queueId, row.modelData.queue_item_id)
-                        PlasmaComponents3.ToolTip { text: parent.text }
+                    }
+                    Text {
+                        visible: !(row.hovered && !row.current) && row.modelData.duration > 0
+                        text: {
+                            const d = Math.floor(row.modelData.duration || 0);
+                            return Math.floor(d / 60) + ":" + String(d % 60).padStart(2, "0");
+                        }
+                        color: root.style.textMuted
+                        font: Kirigami.Theme.smallFont
                     }
                 }
                 onClicked: qv.ma.playIndex(qv.queueId, row.index)

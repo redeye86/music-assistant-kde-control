@@ -5,6 +5,9 @@ QtObject {
     readonly property int smallSpacing: 4
     readonly property int largeSpacing: 8
     readonly property int cornerRadius: 5
+    readonly property int veryShortDuration: 50
+    readonly property int shortDuration: 150
+    readonly property int longDuration: 200
     readonly property QtObject iconSizes: QtObject {
         readonly property int small: 16
         readonly property int smallMedium: 22

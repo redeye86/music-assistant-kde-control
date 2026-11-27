@@ -30,29 +30,33 @@ RowLayout {
         else ma.setMemberVolume(playerId, v);
     }
 
-    PlasmaComponents3.ToolButton {
-        icon.name: {
+    CircleButton {
+        size: Kirigami.Units.gridUnit * 1.8
+        iconSize: Kirigami.Units.iconSizes.small
+        iconColor: root.style.textMuted
+        iconName: {
             if (vr.muted || vr.level === 0) return "audio-volume-muted";
             if (vr.level < 34) return "audio-volume-low";
             if (vr.level < 67) return "audio-volume-medium";
             return "audio-volume-high";
         }
-        display: PlasmaComponents3.AbstractButton.IconOnly
         text: vr.muted ? i18n("Unmute") : i18n("Mute")
         enabled: vr.canMute
         onClicked: {
             if (vr.useGroup) vr.ma.setMuted(vr.playerId, !vr.muted);
             else vr.ma.send("players/cmd/volume_mute", { player_id: vr.playerId, muted: !vr.muted });
         }
-        PlasmaComponents3.ToolTip { text: parent.text }
     }
 
-    PlasmaComponents3.Slider {
+    ThinSlider {
         id: slider
         Layout.fillWidth: true
         from: 0
         to: 100
         stepSize: 1
+        fillColor: root.style.textMuted
+        handleColor: "#d6dadd"
+        Accessible.name: i18n("Volume")
         Binding on value {
             when: !slider.pressed && !sendTimer.running
             value: vr.level
@@ -69,11 +73,11 @@ RowLayout {
         }
     }
 
-    PlasmaComponents3.Label {
+    Text {
         Layout.minimumWidth: Kirigami.Units.gridUnit * 1.5
         horizontalAlignment: Text.AlignRight
         text: Math.round(slider.value)
         font: Kirigami.Theme.smallFont
-        opacity: 0.8
+        color: root.style.textMuted
     }
 }
