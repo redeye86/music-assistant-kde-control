@@ -5,30 +5,26 @@ Control your [Music Assistant](https://music-assistant.io) speakers from the Lin
 | Part | What it does |
 |---|---|
 | **`ma-mpris-bridge`** (Python service) | Shows each Music Assistant player as a regular **MPRIS media player**. Media keys, Plasma's media controller in the system tray, the lock screen, KDE Connect and `playerctl` then all work with your Music Assistant speakers. It also works on GNOME and other desktops. |
-| **Plasma widget** (QML plasmoid) | A panel or desktop widget for what MPRIS can't do: pick a room, browse and edit the **queue**, **group speakers**, set the volume per speaker, turn speakers on and off, and play **favorites** or anything from **search**. |
+| **Plasma widget** (QML plasmoid) | A panel or desktop widget for what MPRIS can't do: pick a room, browse and edit the **queue**, **group speakers**, set the volume per speaker, turn speakers on and off, and browse the **library** (favorites, recently played, artists, albums, tracks, playlists, radio) or **search**. |
 
-Both talk to Music Assistant directly through its WebSocket API. Neither needs Home Assistant.
+You configure everything in one place, the **widget's settings dialog**. The bridge picks up server address and token from there automatically. Every widget instance has its own settings, so several widgets can control different Music Assistant servers, and the bridge connects to all of them. Neither part needs Home Assistant.
 
 ## Requirements
 
 - A Music Assistant server (2.x; token authentication from 2.7 is supported)
 - **Bridge:** Python ≥ 3.13, a D-Bus session (any Linux desktop), `pipx` recommended
-- **Widget:** KDE Plasma 6.0 or newer plus the Qt 6 WebSockets QML module:
-  - Fedora: `sudo dnf install qt6-qtwebsockets`
-  - Arch: `sudo pacman -S qt6-websockets`
-  - Debian/Ubuntu: `sudo apt install qml6-module-qtwebsockets`
-  - openSUSE: `sudo zypper install qt6-websockets-imports`
+- **Widget:** KDE Plasma 6.0 or newer, nothing else. It uses Music Assistant's HTTP API (`POST /api`), so no extra Qt modules are needed. This matters on image-based systems such as Bazzite or Kinoite.
 
 ## Access token
 
 Since version 2.7, Music Assistant needs authentication. Both parts use a **long-lived token**. You can get one in either of two ways:
 
 1. In the Music Assistant web interface (not Home Assistant), click your **profile picture at the bottom left → Profile** and create a long-lived token there, or
-2. let the bridge (`ma-mpris-bridge login`) or the widget's settings page create one from your username and password. The password is used once and never stored.
+2. let the widget's settings page create one from your username and password ("Log in and create token"). The password is used once and never stored.
 
 > If Music Assistant runs as a Home Assistant add-on and you log in through Home Assistant, use option 1.
 
-The token is stored in plain text: in `~/.config/ma-mpris-bridge/config.toml` (mode 600) for the bridge, and in the Plasma applet configuration for the widget. Revoke it in Music Assistant if a machine is lost.
+Plasma stores the token in plain text in the applet configuration (`~/.config/plasma-org.kde.plasma.desktop-appletsrc`), and the bridge reads it from there. Revoke it in Music Assistant if a machine is lost.
 
 ## Installation
 
@@ -36,30 +32,30 @@ The token is stored in plain text: in `~/.config/ma-mpris-bridge/config.toml` (m
 git clone https://github.com/redeye86/music-assistant-kde-control
 cd music-assistant-kde-control
 
-make install-bridge      # pipx install + systemd user unit + icon
-ma-mpris-bridge login    # asks for server URL and username/password (or --token)
-systemctl --user enable --now ma-mpris-bridge
-
 make install-plasmoid    # installs/updates the widget via kpackagetool6
+make install-bridge      # pipx install + systemd user unit + icon
+systemctl --user enable --now ma-mpris-bridge
 ```
 
-Then right-click the panel, choose **Add Widgets…**, add **Music Assistant**, and open its settings to enter the server address and token.
+Then right-click the panel, choose **Add Widgets…**, add **Music Assistant**, and open its settings to enter the server address and token. The bridge waits until a widget is configured and connects within a few seconds. It also follows later changes and additional widgets.
 
 You can also download a release `.plasmoid` and install it with **Add Widgets… → Get New Widgets → Install Widget From Local File…**, or install the bridge from PyPI with `pipx install ma-mpris-bridge`.
 
 ## The bridge
 
 ```
-ma-mpris-bridge login [--server URL] [--username NAME | --token TOKEN]
-ma-mpris-bridge players          # list players and whether they are exposed
 ma-mpris-bridge run [-v]         # what the systemd unit runs
+ma-mpris-bridge players          # list the players of every configured server
+ma-mpris-bridge login [...]      # only for setups without the widget (see below)
 ```
 
-Configuration file `~/.config/ma-mpris-bridge/config.toml`:
+**Where the server and token come from:** the bridge reads them from the settings of every Music Assistant widget and checks for changes every few seconds. Widgets that point to the same server share one connection. If you use the bridge without the widget (e.g. on GNOME), set `server_url` and `token` in the config file instead, or run `ma-mpris-bridge login`. This overrides the widget settings.
+
+Optional configuration file `~/.config/ma-mpris-bridge/config.toml`:
 
 ```toml
-server_url = "http://192.168.1.10:8095"
-token = "…"
+# server_url = "http://192.168.1.10:8095"   # only without the widget
+# token = "…"
 players = []               # names or ids to expose; empty = all
 exclude_players = []       # names or ids never exposed
 hide_idle = true           # only show players that are playing/paused …
@@ -69,17 +65,26 @@ hide_group_members = true  # a group is controlled through its leader
 
 `MA_SERVER_URL` and `MA_TOKEN` override the file.
 
-Each exposed player appears as `org.mpris.MediaPlayer2.musicassistant.p_<player_id>` with the identity "Music Assistant: <name>". The bridge supports play/pause/stop/next/previous, seeking (`Seek`/`SetPosition`), position, volume (group volume for groups), shuffle, repeat (`LoopStatus`), and full metadata including cover art. `Raise` opens the Music Assistant web UI. The bridge reconnects on its own after network loss or a server restart. Check its log with `journalctl --user -u ma-mpris-bridge -f`.
+Each exposed player appears as `org.mpris.MediaPlayer2.musicassistant.s<server-key>.p_<player_id>` with the identity "Music Assistant: <name>". The bridge supports play/pause/stop/next/previous, seeking (`Seek`/`SetPosition`), position, volume (group volume for groups), shuffle, repeat (`LoopStatus`), and full metadata including cover art. `Raise` opens the Music Assistant web UI. The bridge reconnects on its own after network loss or a server restart. Check its log with `journalctl --user -u ma-mpris-bridge -f`.
 
 ## The widget
 
-- **Panel icon:** left click opens the widget, middle click plays/pauses, the mouse wheel changes the volume, and the back/forward mouse buttons skip tracks
-- **Now playing:** cover, title, artist and album, a seek bar, transport controls, shuffle/repeat and volume (the group volume for a group)
+- **Panel item:** title, play/pause and next buttons and a thin progress line (each can be turned off); left click opens the widget, middle click plays/pauses, the mouse wheel changes the volume, and the back/forward mouse buttons skip tracks
+- **Now playing:** cover, title, artist and album, a star to mark the track as favorite, a seek bar, transport controls, shuffle/repeat and volume (the group volume for a group)
 - **Queue:** jump to any item, remove items
-- **Speakers:** every player with its state and volume, power toggle, and a *Join* checkbox to sync a speaker to the selected one
-- **Library:** favorite radio stations, playlists and albums, plus search. Click to play, or use the buttons to *play next* or *add to queue*
+- **Speakers:** every player with its state and volume, power toggle, a *Join* checkbox to sync a speaker to the selected one, and *Move playback here* to hand the queue over to another speaker
+- **Library:** playlists (the default), favorites, recently played, artists, albums, tracks and radio, plus search. Plain listings show a grid of covers or a list (button next to the categories). Click an artist, album or playlist to open it, a track or station to play it. The menu (or a right click) offers *play now*, *play next*, *add to queue* and *add to / remove from favorites*
 - Automatically switches to the speaker that starts playing (optional)
 - Translations: English, German
+
+## Using this PC as a speaker
+
+The widget and the bridge only *control* Music Assistant. To also *play* on the desktop:
+
+- **Quick:** open the Music Assistant web interface in a browser and play there. The browser tab becomes a player.
+- **In the background:** install the official [Sendspin](https://music-assistant.io/player-support/sendspin/) player, e.g. `uv tool install sendspin` or `pipx install sendspin`, and run `sendspin daemon`. It needs the PortAudio system library (Fedora: `portaudio`). The PC then shows up in Music Assistant like any other speaker and can be grouped with the others.
+
+The widget's settings page links to both.
 
 ## Development
 
@@ -95,7 +100,7 @@ make lint
 How the tests work:
 
 - `bridge/tests/test_e2e.py` starts a private `dbus-daemon`, the mock server and the bridge, then drives everything through real D-Bus calls.
-- `plasmoid/tests/test_maclient.py` runs the widget's WebSocket client (`MaClient.qml`) headless under PySide6 against the mock server.
+- `plasmoid/tests/test_maclient.py` runs the widget's API client (`MaClient.qml`) headless under PySide6 against the mock server.
 - `plasmoid/tests/test_ui_smoke.py` loads the complete widget with small stand-ins for the Plasma/Kirigami modules to catch QML runtime errors. Set `UI_SCREENSHOT_DIR` to save screenshots.
 
 To work on translations: `python tools/i18n.py extract` updates `plasmoid/translations/template.pot` and merges it into every `*.po`. `make translations` compiles them.

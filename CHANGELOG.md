@@ -1,6 +1,28 @@
 # Changelog
 
-## 0.1.0 – unreleased
+## 0.2.0 – unreleased
+
+- The widget uses the HTTP API, so no QtWebSockets module is required (e.g. Bazzite).
+- The widget settings are the single place to configure server and token; the bridge reads
+  them from every widget instance (multiple servers supported) and follows changes.
+- Popup redesign: dark ground tinted with the colors of the current artwork (palette from
+  Music Assistant, or read from the cover), large cover, round transport buttons, segmented tabs, restyled queue,
+  speakers and library lists.
+- Panel: animated equalizer icon, title (optionally artist), play/pause + next buttons and a
+  thin progress line while a track is loaded (also paused/stopped); vertical panels show the icon and the progress line.
+- Library: browse the whole library (playlists by default, artists, albums, tracks, radio) and
+  recently played items besides favorites, as a grid of covers or a list (switchable); open artists, albums and playlists; a track inside an
+  album or playlist plays it from that track. Context menu (also right click): play now,
+  play next, add to queue, add to / remove from favorites.
+- Star button to add the current track to the favorites.
+- Speakers: "Move playback here" transfers the queue of the selected speaker to another one.
+- Optional system notification on track changes (selected speaker or all speakers).
+- Settings page points to the Music Assistant web player and Sendspin for using the PC
+  itself as a speaker.
+- Fixed queue thumbnails (only sizes the server accepts are requested), no horizontal
+  scroll bars in the lists, more padding in the popup and the panel item.
+
+## 0.1.0 – 2026-11-27
 
 - `ma-mpris-bridge`: Music Assistant players as MPRIS players (metadata, cover art, seek,
   volume/group volume, shuffle, repeat), idle/group filtering, automatic reconnect,
