@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import json
 import logging
+import os
 import time
 from typing import TYPE_CHECKING
 
@@ -14,11 +16,15 @@ from music_assistant_client import MusicAssistantClient
 from music_assistant_models.enums import EventType, PlaybackState
 from music_assistant_models.errors import AuthenticationFailed, AuthenticationRequired
 
+from . import __version__
+from .config import status_path
 from .mpris import MprisPlayerService
+from .speaker import LocalSpeaker
 from .state import LOOP_TO_REPEAT, MprisState, active_queue, build_state, uses_group_volume
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
     from music_assistant_models.event import MassEvent
     from music_assistant_models.player import Player
@@ -429,11 +435,37 @@ class Supervisor:
         self,
         config: Config,
         provider: Callable[[], list[Credentials]] | None = None,
+        speaker: LocalSpeaker | None = None,
+        status_file: Path | None = None,
     ) -> None:
         self.config = config
         self._provider = provider or config.credentials_list
         self.poll_interval = 3.0
         self.bridges: dict[str, tuple[Bridge, asyncio.Task[None], Credentials]] = {}
+        self.speaker = speaker if speaker is not None else LocalSpeaker()
+        self.status_file = status_file or status_path()
+
+    def status(self) -> dict:
+        return {
+            "version": __version__,
+            "pid": os.getpid(),
+            "updated": time.time(),
+            "servers": [
+                {"url": url, "connected": bridge.client is not None}
+                for url, (bridge, _task, _creds) in self.bridges.items()
+            ],
+            "speaker": self.speaker.status(),
+        }
+
+    def _write_status(self) -> None:
+        """Status for `ma-mpris-bridge status` (and so for the widget settings)."""
+        try:
+            self.status_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.status_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.status()), encoding="utf-8")
+            tmp.replace(self.status_file)
+        except OSError as err:
+            LOGGER.debug("Could not write %s: %s", self.status_file, err)
 
     def _wanted(self) -> dict[str, Credentials]:
         try:
@@ -457,6 +489,7 @@ class Supervisor:
 
     async def run(self) -> None:
         waiting_logged = False
+        speaker = asyncio.create_task(self.speaker.run(), name="local speaker")
         try:
             while True:
                 wanted = self._wanted()
@@ -473,7 +506,13 @@ class Supervisor:
                         "token in the settings of the Music Assistant Plasma widget. Waiting…"
                     )
                 waiting_logged = not wanted
+                self._write_status()
                 await asyncio.sleep(self.poll_interval)
         finally:
+            speaker.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await speaker
             for url in list(self.bridges):
                 await self._stop_bridge(url)
+            with contextlib.suppress(OSError):
+                self.status_file.unlink()

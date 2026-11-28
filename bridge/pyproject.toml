@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ma-mpris-bridge"
-version = "0.2.0"
+version = "0.3.0.dev0"
 description = "Expose Music Assistant players as MPRIS media players on the Linux desktop (KDE Plasma, GNOME, …)"
 readme = "README.md"
 license = "MIT"
@@ -31,6 +31,8 @@ Homepage = "https://github.com/redeye86/music-assistant-kde-control"
 Issues = "https://github.com/redeye86/music-assistant-kde-control/issues"
 
 [project.optional-dependencies]
+# "This PC as a speaker": the Sendspin reference player (needs the PortAudio system library)
+sendspin = ["sendspin>=9,<10"]
 test = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
 
 [project.scripts]

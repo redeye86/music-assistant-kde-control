@@ -28,6 +28,12 @@ def default_config_path() -> Path:
     return _config_home() / APP_NAME / "config.toml"
 
 
+def status_path() -> Path:
+    """Where the running bridge writes its status (read by `ma-mpris-bridge status`)."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/{APP_NAME}-{os.getuid()}"
+    return Path(runtime) / APP_NAME / "status.json"
+
+
 def default_appletsrc_path() -> Path:
     return _config_home() / "plasma-org.kde.plasma.desktop-appletsrc"
 
@@ -108,6 +114,48 @@ def widget_credentials_all(path: Path | None = None) -> list[Credentials]:
             url = "http://" + url
         found.setdefault(url, Credentials(url, token, "Plasma widget settings"))
     return list(found.values())
+
+
+@dataclass(frozen=True)
+class SpeakerSettings:
+    """'This PC as a speaker' (Sendspin) as set in the widget settings."""
+
+    enabled: bool = False
+    name: str = ""
+    # audio output for sendspin --audio-device; empty = the default (sound server)
+    device: str = ""
+    # delay of the sound output in ms, 0-5000 (sendspin --output-delay-ms): Sendspin plays
+    # this much earlier so that e.g. Bluetooth headphones line up with the other speakers
+    delay_ms: int = 0
+
+
+def _int(value: str) -> int:
+    try:
+        return max(0, min(5000, int(value.strip() or 0)))
+    except ValueError:
+        return 0
+
+
+def widget_speaker_settings(path: Path | None = None) -> SpeakerSettings:
+    """The local speaker settings of the first widget that has it switched on."""
+    path = path or default_appletsrc_path()
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return SpeakerSettings()
+    groups = parse_kconfig(text)
+    for name, entries in groups.items():
+        if entries.get("plugin") != WIDGET_PLUGIN_ID:
+            continue
+        general = groups.get(name + "[Configuration][General]", {})
+        if general.get("localSpeaker", "").strip().lower() == "true":
+            return SpeakerSettings(
+                True,
+                general.get("localSpeakerName", "").strip(),
+                general.get("localSpeakerDevice", "").strip(),
+                _int(general.get("localSpeakerDelay", "0")),
+            )
+    return SpeakerSettings()
 
 
 def widget_credentials(path: Path | None = None) -> Credentials | None:

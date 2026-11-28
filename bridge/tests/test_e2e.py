@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import time
 from collections.abc import Callable
 
@@ -12,8 +13,9 @@ from dbus_fast.aio import MessageBus
 from mock_ma_server import MockMusicAssistant
 
 from ma_mpris_bridge.bridge import Bridge, Supervisor
-from ma_mpris_bridge.config import Config, Credentials
+from ma_mpris_bridge.config import Config, Credentials, SpeakerSettings
 from ma_mpris_bridge.mpris import OBJECT_PATH, bus_name_for
+from ma_mpris_bridge.speaker import LocalSpeaker
 
 # bus names contain a key of the server URL; set by the `env` fixture
 KITCHEN = ""
@@ -252,13 +254,25 @@ async def test_supervisor_follows_widget_settings(session_bus, tmp_path) -> None
         rc.write_text(text)
 
     write("a", m2.base_url)
-    sup = Supervisor(Config(), lambda: Config().credentials_list(rc))
+    sup = Supervisor(
+        Config(),
+        lambda: Config().credentials_list(rc),
+        speaker=LocalSpeaker(SpeakerSettings),
+        status_file=tmp_path / "status.json",
+    )
     sup.poll_interval = 0.1
     task = asyncio.create_task(sup.run())
     bus = await MessageBus().connect()
     k1, k2 = bus_name_for("kitchen", m1.base_url), bus_name_for("kitchen", m2.base_url)
     try:
         await wait_for(lambda: _names_equal(bus, [k1, k2]), timeout=10)
+
+        def status() -> dict:
+            return json.loads((tmp_path / "status.json").read_text())
+
+        await wait_for(lambda: all(s["connected"] for s in status()["servers"]))
+        assert sorted(s["url"] for s in status()["servers"]) == sorted([m1.base_url, m2.base_url])
+        assert status()["speaker"]["running"] is False
 
         # token of widget 1 changes -> reconnect to server 1 with the new token
         first = sup.bridges[m1.base_url][0]
