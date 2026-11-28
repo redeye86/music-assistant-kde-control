@@ -225,31 +225,5 @@ KCM.SimpleKCM {
             enabled: notifyBox.checked
             text: i18n("For all speakers")
         }
-
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18n("This PC as a speaker")
-        }
-
-        QQC2.Label {
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
-            wrapMode: Text.Wrap
-            text: i18n("Music Assistant can also play on this PC. The quickest way is to open the Music Assistant web interface in a browser and play there. For a speaker that runs in the background, install the Sendspin player (for example with \"uv tool install sendspin\" or \"pipx install sendspin\") and start it with \"sendspin daemon\".")
-        }
-        RowLayout {
-            spacing: Kirigami.Units.smallSpacing
-            QQC2.Button {
-                text: i18n("Open web interface")
-                icon.name: "internet-web-browser"
-                enabled: probe.baseUrl.length > 0
-                onClicked: Qt.openUrlExternally(probe.baseUrl)
-            }
-            QQC2.Button {
-                text: i18n("Sendspin guide")
-                icon.name: "help-contents"
-                onClicked: Qt.openUrlExternally("https://music-assistant.io/player-support/sendspin/")
-            }
-        }
     }
 }

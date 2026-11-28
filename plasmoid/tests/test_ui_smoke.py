@@ -285,6 +285,29 @@ def test_library_browse_favorite_and_transfer(app, server) -> None:
     assert args["option"] == "replace"
     ev(lib, "back()")
 
+    # search inside an opened playlist; the global search text comes back afterwards
+    search = find(lib, "SearchField")
+    search.setProperty("text", "")
+    ev(lib, 'selectCategory("playlists")')
+    qwait(lambda: ev(lib, "items.length") > 0)
+    ev(lib, "activate(items[0])")
+    qwait(lambda: ev(lib, "detail && !detail.loading") is True)
+    assert ev(lib, "currentRows.length") == 4
+    search.setProperty("text", "song 3")
+    qwait(lambda: ev(lib, "currentRows.length") == 1)
+    assert ev(lib, "currentRows[0].item.name") == "Song 3"
+    assert ev(lib, "searching") is False
+    show(full, window, 400, 640, "library-playlist-search")
+    search.setProperty("text", "nothing like this")
+    qwait(lambda: ev(lib, "currentRows.length") == 0)
+    ev(lib, "back()")
+    assert search.property("text") == ""
+    ev(lib, 'play(items[0].item, "add")')
+    qwait(lambda: any(c == "player_queues/play_media" and a.get("option") == "add"
+                      for c, a in server.mock.commands))
+    ev(lib, 'selectCategory("albums")')
+    qwait(lambda: ev(lib, "items.length") == 5)
+
     # favorites from the list ...
     ev(lib, "toggleFavorite(items[0].item)")
     qwait(lambda: server.mock.library["albums"][0]["favorite"] is True)
@@ -303,6 +326,30 @@ def test_library_browse_favorite_and_transfer(app, server) -> None:
     ev(lib, 'selectCategory("recent")')
     qwait(lambda: ev(lib, "items.length") == 2)
 
+    # queue: search, play next, move, remove
+    find(full, "SegmentedTabs").setProperty("currentIndex", 0)
+    qwait(lambda: ev(find(full, "QueueView"), "active") is True)
+    qv = find(full, "QueueView")
+    # a queue with six tracks, the third one playing
+    server.mock.start_playing("kitchen", 6, 2)
+    ev(qv, "refresh()")
+    qwait(lambda: ev(qv, "items.length") == 6 and ev(qv, "currentIndex") == 2)
+    count = ev(qv, "items.length")
+    qfilter = find(qv, "SearchField")
+    qfilter.setProperty("text", ev(qv, "items[4].media_item.name"))
+    qwait(lambda: ev(qv, "shownItems.length") == 1)
+    assert ev(qv, "indexOf(shownItems[0])") == 4
+    show(full, window, 400, 640, "queue-search")
+    last_id = ev(qv, "items[4].queue_item_id")
+    ev(qv, "ma.moveQueueItem(queueId, items[4].queue_item_id, 0)")
+    qwait(lambda: ev(qv, "(items[currentIndex + 1] || {}).queue_item_id") == last_id)
+    qfilter.setProperty("text", "")
+    ev(qv, "ma.deleteQueueItem(queueId, items[items.length - 1].queue_item_id)")
+    qwait(lambda: ev(qv, "items.length") == count - 1)
+    ev(qv, "showMenu(items[2])")
+    show(full, window, 400, 640, "queue-menu")
+    find(full, "SegmentedTabs").setProperty("currentIndex", 2)
+
     # move playback from the kitchen to the office
     speakers = find(full, "SpeakersView")
     qwait(lambda: ev(speakers, "!!sourceQueue") is True)
@@ -313,4 +360,85 @@ def test_library_browse_favorite_and_transfer(app, server) -> None:
     assert args == {"source_queue_id": "kitchen", "target_queue_id": "office", "auto_play": True}
     qwait(lambda: root.property("playerId") == "office")
     qwait(lambda: ev(root, "playing") is True)
+    assert errors() == []
+
+
+FAKE_BRIDGE = """#!/bin/sh
+if [ "$1" = audio-devices ]; then
+  echo '[{"name": "HDA Intel PCH: ALC892 Analog", "default": false, "channels": 2},
+         {"name": "pipewire", "default": true, "channels": 64}]'
+  exit 0
+fi
+cat <<'JSON'
+{"bridge": {"version": "0.3.0", "service": "active", "running": true, "servers": []},
+ "sendspin": {"installed": %(sendspin)s, "version": "9.1.0", "portaudio": %(portaudio)s},
+ "speaker": {"wanted": true, "running": true, "name": "Office", "pid": 42, "error": ""},
+ "hostname": "testhost"}
+JSON
+"""
+
+
+def test_integration_page(app, server, tmp_path, monkeypatch) -> None:
+    MESSAGES.clear()
+    home = tmp_path / "home"
+    (home / ".local/bin").mkdir(parents=True)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    calls = tmp_path / "konsole.log"
+    konsole = bindir / "konsole"
+    konsole.write_text(f'#!/bin/sh\necho "$@" >> {calls}\n')
+    konsole.chmod(0o755)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("PATH", f"{bindir}:/usr/bin:/bin")
+
+    engine = make_engine()
+    comp = QtQml.QQmlComponent(engine, QtCore.QUrl.fromLocalFile(str(UI / "configIntegration.qml")))
+    page = comp.createWithInitialProperties({
+        "cfg_serverUrl": server.mock.base_url, "cfg_token": "tok",
+        "cfg_localSpeaker": True, "cfg_localSpeakerName": "Office",
+    })
+    assert page is not None, [e.toString() for e in comp.errors()]
+    window = QtQuick.QQuickWindow()
+    window.setColor(QtGui.QColor("#fcfcfc"))
+
+    # nothing installed yet
+    qwait(lambda: page.property("bridgeState") == "missing")
+    show(page, window, 560, 760, "integration-missing")
+
+    # the installer runs in a terminal window, then the status is checked again
+    ev(page, "install(true)")
+    qwait(lambda: calls.exists())
+    args = calls.read_text()
+    assert "--separate -e bash" in args and "install-bridge.sh" in args and "--sendspin" in args
+    script = args.split("bash ", 1)[1].split(" --sendspin")[0].strip("'\n ")
+    assert Path(script).is_file()
+    qwait(lambda: page.property("installing") is False)
+
+    # bridge installed, Sendspin without PortAudio
+    fake = home / ".local/bin/ma-mpris-bridge"
+    fake.write_text(FAKE_BRIDGE % {"sendspin": "true", "portaudio": "false"})
+    fake.chmod(0o755)
+    ev(page, "refresh()")
+    qwait(lambda: page.property("bridgeState") == "ok")
+    assert ev(page, "bridgeRunning") is True
+    assert ev(page, "portaudio") is False
+
+    # everything there; the speaker shows up in Music Assistant ("Office" exists in the mock)
+    fake.write_text(FAKE_BRIDGE % {"sendspin": "true", "portaudio": "true"})
+    ev(page, "refresh()")
+    qwait(lambda: ev(page, "portaudio") is True)
+    qwait(lambda: ev(page, "listedAs") == "Office")
+    # audio outputs from the bridge; picking one is saved, "Automatic" means empty
+    qwait(lambda: ev(page, "audioDevices.length") == 2)
+    box = find(page, "ComboBox")
+    assert box.property("count") == 4  # Automatic, pipewire, pulse, the sound card
+    assert box.property("editText") == "Automatic"
+    box.setProperty("editText", "HDA Intel PCH: ALC892 Analog")
+    assert page.property("cfg_localSpeakerDevice") == "HDA Intel PCH: ALC892 Analog"
+    box.setProperty("editText", "Automatic")
+    assert page.property("cfg_localSpeakerDevice") == ""
+    spin = find(page, "SpinBox")
+    spin.setProperty("value", 200)
+    assert page.property("cfg_localSpeakerDelay") == 200
+    show(page, window, 560, 900, "integration")
     assert errors() == []

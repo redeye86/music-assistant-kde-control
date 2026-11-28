@@ -7,11 +7,11 @@ They mimic just enough API surface for the widget's QML to load and run.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import enum
+from pathlib import Path
+from typing import ClassVar
 
-from PySide6.QtCore import Property, QEnum, QObject, Signal, Slot
+from PySide6.QtCore import Property, QEnum, QObject, QProcess, Signal, Slot
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtQml import (
     ListProperty,
@@ -40,6 +40,10 @@ DEFAULT_CONFIG = {
     "libraryGrid": True,
     "notifyTrackChange": False,
     "notifyAllPlayers": False,
+    "localSpeaker": False,
+    "localSpeakerName": "",
+    "localSpeakerDevice": "",
+    "localSpeakerDelay": 0,
 }
 
 
@@ -264,6 +268,61 @@ class Theme(QObject):
     @staticmethod
     def qmlAttachedProperties(cls, obj):  # noqa: ARG004
         return ThemeAttached(obj)
+
+
+QML_IMPORT_NAME = "org.kde.plasma.plasma5support"
+
+
+@QmlElement
+class DataSource(QObject):
+    """The "executable" engine: runs each connected source as a shell command."""
+
+    newData = Signal(str, "QVariantMap", arguments=["sourceName", "data"])
+    engineChanged = Signal()
+    connectedSourcesChanged = Signal()
+    # every command run, for assertions
+    history: ClassVar[list[str]] = []
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._engine = ""
+        self._procs: dict[str, QProcess] = {}
+
+    def _ge(self) -> str:
+        return self._engine
+
+    def _se(self, v: str) -> None:
+        self._engine = v
+        self.engineChanged.emit()
+
+    engine = Property(str, _ge, _se, notify=engineChanged)
+
+    @Property("QStringList", notify=connectedSourcesChanged)
+    def connectedSources(self) -> list[str]:
+        return list(self._procs)
+
+    @Slot(str)
+    def connectSource(self, source: str) -> None:
+        if source in self._procs:
+            return
+        DataSource.history.append(source)
+        proc = QProcess(self)
+        self._procs[source] = proc
+
+        def done(code: int, _status) -> None:
+            out = bytes(proc.readAllStandardOutput()).decode(errors="replace")
+            err = bytes(proc.readAllStandardError()).decode(errors="replace")
+            if self._procs.get(source) is proc:
+                self.newData.emit(source, {"exit code": code, "stdout": out, "stderr": err})
+
+        proc.finished.connect(done)
+        proc.start("sh", ["-c", source])
+        self.connectedSourcesChanged.emit()
+
+    @Slot(str)
+    def disconnectSource(self, source: str) -> None:
+        self._procs.pop(source, None)
+        self.connectedSourcesChanged.emit()
 
 
 def plasmoid() -> PlasmoidAttached:

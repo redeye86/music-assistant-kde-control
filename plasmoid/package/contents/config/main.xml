@@ -20,6 +20,22 @@
             <label>Show the library as a grid of covers instead of a list</label>
             <default>true</default>
         </entry>
+        <entry name="localSpeaker" type="Bool">
+            <label>Run the Sendspin player so Music Assistant can play on this PC (needs the bridge)</label>
+            <default>false</default>
+        </entry>
+        <entry name="localSpeakerName" type="String">
+            <label>Name of this PC as a speaker in Music Assistant (empty: host name)</label>
+            <default></default>
+        </entry>
+        <entry name="localSpeakerDevice" type="String">
+            <label>Audio output of the local speaker, as for sendspin --audio-device (empty: automatic)</label>
+            <default></default>
+        </entry>
+        <entry name="localSpeakerDelay" type="Int">
+            <label>Output delay of the local speaker in milliseconds, 0-5000 (sendspin --output-delay-ms)</label>
+            <default>0</default>
+        </entry>
         <entry name="lastPlayer" type="String">
             <label>Last player picked in the widget (internal)</label>
             <default></default>

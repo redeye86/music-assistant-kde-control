@@ -346,6 +346,20 @@ class MockMusicAssistant:
                 return [{"item_id": "2", "provider": "library", "name": "Song 2",
                          "uri": "library://track/2", "media_type": "track"},
                         self.library["albums"][0]]
+            case "player_queues/move_item":
+                items = self.queue_items[args["queue_id"]]
+                q = self.queues[args["queue_id"]]
+                idx = next(i for i, it in enumerate(items)
+                           if it["queue_item_id"] == args["queue_item_id"])
+                shift = int(args["pos_shift"])
+                new = (q["current_index"] or 0) + 1 if shift == 0 else idx + shift
+                items.insert(max(0, min(new, len(items) - 1)), items.pop(idx))
+                return None
+            case "player_queues/delete_item":
+                items = self.queue_items[args["queue_id"]]
+                items[:] = [it for it in items if it["queue_item_id"] != args["item_id_or_index"]]
+                self.queues[args["queue_id"]]["items"] = len(items)
+                return None
             case "player_queues/transfer":
                 src, dst = args["source_queue_id"], args["target_queue_id"]
                 self.queue_items[dst] = [dict(i, queue_id=dst) for i in self.queue_items[src]]

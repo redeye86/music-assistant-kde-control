@@ -18,6 +18,30 @@ Item {
                                         ? queue.current_index : -1
     property var items: []
     property bool loading: false
+    readonly property string filterText: filter.text.trim()
+    readonly property var shownItems: filterText ? items.filter(matches) : items
+
+    // case and accent insensitive
+    function fold(text) {
+        let t = String(text || "");
+        try { t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {}
+        return t.toLowerCase();
+    }
+
+    function matches(qi) {
+        const mi = qi.media_item || {};
+        const hay = fold([qi.name, mi.name, mi.artists ? mi.artists.map(a => a.name).join(" ") : "",
+                          mi.album ? mi.album.name : ""].join(" "));
+        return fold(filterText).split(/\s+/).filter(w => w).every(w => hay.indexOf(w) >= 0);
+    }
+
+    function indexOf(qi) { return items.indexOf(qi); }
+
+    function showMenu(qi) {
+        itemMenu.target = qi;
+        itemMenu.index = indexOf(qi);
+        itemMenu.popup();
+    }
 
     function refresh() {
         if (!active || !queueId) {
@@ -37,7 +61,7 @@ Item {
     onQueueIdChanged: refresh()
     onCurrentIndexChanged: {
         refresh();
-        if (currentIndex >= 0) list.positionViewAtIndex(currentIndex, ListView.Contain);
+        if (currentIndex >= 0 && !filterText) list.positionViewAtIndex(currentIndex, ListView.Contain);
     }
     // the item count changes when something is added / removed
     readonly property int itemCount: queue ? queue.items : 0
@@ -48,8 +72,49 @@ Item {
     }
     Timer { id: refreshTimer; interval: 300; onTriggered: qv.refresh() }
 
+    // ------------------------------------------------------------ header
+    RowLayout {
+        id: header
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: Kirigami.Units.smallSpacing
+        visible: qv.items.length > 0
+        spacing: Kirigami.Units.smallSpacing
+
+        PlasmaExtras.SearchField {
+            id: filter
+            Layout.fillWidth: true
+            placeholderText: i18n("Search in queue…")
+        }
+        Text {
+            text: qv.filterText ? i18n("%1 of %2", qv.shownItems.length, qv.items.length)
+                                : i18np("%1 track", "%1 tracks", qv.queue ? qv.queue.items : qv.items.length)
+            color: root.style.textMuted
+            font: Kirigami.Theme.smallFont
+        }
+        CircleButton {
+            size: Kirigami.Units.gridUnit * 1.6
+            iconSize: Kirigami.Units.iconSizes.small
+            iconColor: root.style.textSecondary
+            iconName: "edit-clear-all"
+            text: i18n("Clear queue")
+            onClicked: clearMenu.popup()
+        }
+    }
+
+    PlasmaComponents3.Menu {
+        id: clearMenu
+        PlasmaComponents3.MenuItem {
+            text: i18n("Clear queue and stop playback")
+            icon.name: "edit-clear-all"
+            onTriggered: qv.ma.clearQueue(qv.queueId)
+        }
+    }
+
     PlasmaComponents3.ScrollView {
         anchors.fill: parent
+        anchors.topMargin: header.visible ? header.height + Kirigami.Units.smallSpacing * 2 : 0
         contentWidth: availableWidth
         // vertical scrolling only; a horizontal bar would be pointless
         QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
@@ -57,10 +122,10 @@ Item {
         ListView {
             id: list
             flickableDirection: Flickable.VerticalFlick
-            model: qv.items
+            model: qv.shownItems
             clip: true
             reuseItems: true
-            currentIndex: qv.currentIndex
+            currentIndex: qv.filterText ? -1 : qv.currentIndex
             spacing: 2
 
             delegate: QQC2.ItemDelegate {
@@ -68,7 +133,9 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property var mi: modelData.media_item || null
-                readonly property bool current: index === qv.currentIndex
+                // position in the whole queue (differs from `index` while filtering)
+                readonly property int queueIndex: qv.filterText ? qv.indexOf(modelData) : index
+                readonly property bool current: queueIndex === qv.currentIndex
                 width: ListView.view.width
                 padding: Kirigami.Units.smallSpacing * 2
                 topInset: upNext.visible ? upNext.height : 0
@@ -78,7 +145,7 @@ Item {
                 // "Up next" caption above the first upcoming track
                 Text {
                     id: upNext
-                    visible: row.index === qv.currentIndex + 1
+                    visible: !qv.filterText && row.index === qv.currentIndex + 1
                     x: row.padding
                     height: implicitHeight + Kirigami.Units.largeSpacing
                     verticalAlignment: Text.AlignBottom
@@ -159,6 +226,15 @@ Item {
                         text: i18n("Remove from queue")
                         onClicked: qv.ma.deleteQueueItem(qv.queueId, row.modelData.queue_item_id)
                     }
+                    CircleButton {
+                        visible: row.hovered || activeFocus
+                        size: Kirigami.Units.gridUnit * 1.6
+                        iconSize: Kirigami.Units.iconSizes.small
+                        iconColor: root.style.textMuted
+                        iconName: "overflow-menu"
+                        text: i18n("More options")
+                        onClicked: qv.showMenu(row.modelData)
+                    }
                     Text {
                         visible: !(row.hovered && !row.current) && row.modelData.duration > 0
                         text: {
@@ -169,7 +245,12 @@ Item {
                         font: Kirigami.Theme.smallFont
                     }
                 }
-                onClicked: qv.ma.playIndex(qv.queueId, row.index)
+                onClicked: qv.ma.playIndex(qv.queueId, row.queueIndex)
+
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: qv.showMenu(row.modelData)
+                }
             }
         }
     }
@@ -178,8 +259,51 @@ Item {
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.gridUnit * 2
         visible: list.count === 0 && !qv.loading
-        iconName: "view-media-playlist"
-        text: qv.queueId ? i18n("The queue is empty") : i18n("This speaker is not playing from Music Assistant")
-        explanation: i18n("Pick something in the Library tab.")
+        iconName: qv.filterText ? "edit-find" : "view-media-playlist"
+        text: qv.filterText ? i18n("Nothing found")
+            : qv.queueId ? i18n("The queue is empty") : i18n("This speaker is not playing from Music Assistant")
+        explanation: qv.filterText ? "" : i18n("Pick something in the Library tab.")
+    }
+
+    // ------------------------------------------------------------ item menu
+    PlasmaComponents3.Menu {
+        id: itemMenu
+        property var target: null
+        property int index: -1
+        readonly property bool isCurrent: index === qv.currentIndex
+        readonly property string itemId: target ? target.queue_item_id : ""
+
+        PlasmaComponents3.MenuItem {
+            text: i18n("Play now")
+            icon.name: "media-playback-start"
+            onTriggered: qv.ma.playIndex(qv.queueId, itemMenu.index)
+        }
+        PlasmaComponents3.MenuItem {
+            // pos_shift 0 = right after the current track
+            visible: !itemMenu.isCurrent && itemMenu.index !== qv.currentIndex + 1
+            height: visible ? implicitHeight : 0
+            text: i18n("Play next")
+            icon.name: "media-playlist-play"
+            onTriggered: qv.ma.moveQueueItem(qv.queueId, itemMenu.itemId, 0)
+        }
+        PlasmaComponents3.MenuItem {
+            enabled: itemMenu.index > 0
+            text: i18n("Move up")
+            icon.name: "go-up"
+            onTriggered: qv.ma.moveQueueItem(qv.queueId, itemMenu.itemId, -1)
+        }
+        PlasmaComponents3.MenuItem {
+            enabled: itemMenu.index >= 0 && itemMenu.index < qv.items.length - 1
+            text: i18n("Move down")
+            icon.name: "go-down"
+            onTriggered: qv.ma.moveQueueItem(qv.queueId, itemMenu.itemId, 1)
+        }
+        PlasmaComponents3.MenuSeparator {}
+        PlasmaComponents3.MenuItem {
+            enabled: !itemMenu.isCurrent
+            text: i18n("Remove from queue")
+            icon.name: "list-remove"
+            onTriggered: qv.ma.deleteQueueItem(qv.queueId, itemMenu.itemId)
+        }
     }
 }

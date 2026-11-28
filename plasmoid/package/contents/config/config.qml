@@ -7,4 +7,9 @@ ConfigModel {
         icon: "audio-speakers"
         source: "configGeneral.qml"
     }
+    ConfigCategory {
+        name: i18n("Integration")
+        icon: "preferences-desktop-multimedia"
+        source: "configIntegration.qml"
+    }
 }

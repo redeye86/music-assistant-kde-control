@@ -35,7 +35,9 @@ ColumnLayout {
     // opened artists / albums / playlists, innermost last: {item, rows}
     property var path: []
     readonly property var detail: path.length ? path[path.length - 1] : null
-    readonly property bool searching: search.text.trim().length > 0
+    // the search field searches Music Assistant, or filters an opened album / playlist / artist
+    readonly property bool searching: !detail && search.text.trim().length > 0
+    readonly property string filterText: detail ? search.text.trim() : ""
     readonly property int pageSize: 100
     property int _request: 0      // drops answers that arrive after the view changed
 
@@ -44,7 +46,8 @@ ColumnLayout {
     readonly property bool gridPossible: !searching && !detail
                                          && category !== "favorites" && category !== "tracks"
     readonly property bool useGrid: gridMode && gridPossible
-    readonly property var currentRows: detail ? detail.rows : (searching ? results : items)
+    readonly property var currentRows: detail ? filterRows(detail.rows, filterText)
+                                              : (searching ? results : items)
 
     spacing: Kirigami.Units.smallSpacing
 
@@ -76,6 +79,23 @@ ColumnLayout {
         case "playlist": return i18n("Playlist");
         default: return "";
         }
+    }
+
+    // case and accent insensitive
+    function fold(text) {
+        let t = String(text || "");
+        try { t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {}
+        return t.toLowerCase();
+    }
+
+    function filterRows(list, text) {
+        if (!text) return list;
+        const words = fold(text).split(/\s+/).filter(w => w.length > 0);
+        return list.filter(function (row) {
+            const it = row.item || {};
+            const hay = fold([it.name, it.version, subtitle(it), it.album ? it.album.name : ""].join(" "));
+            return words.every(w => hay.indexOf(w) >= 0);
+        });
     }
 
     function isContainer(item) {
@@ -164,19 +184,25 @@ ColumnLayout {
     }
 
     function open(item) {
-        const entry = { item: item, rows: [], loading: true };
+        // the search text comes back when going back
+        const entry = { item: item, rows: [], loading: true, query: search.text };
         path = path.concat([entry]);
+        search.text = "";
         ma.fetchChildren(item, function (groups) {
             const idx = lib.path.indexOf(entry);
             if (idx < 0) return;
             const copy = lib.path.slice();
-            copy[idx] = { item: item, loading: false,
+            copy[idx] = { item: item, loading: false, query: entry.query,
                           rows: lib.rows(groups, item.media_type === "artist") };
             lib.path = copy;
         });
     }
 
-    function back() { path = path.slice(0, -1); }
+    function back() {
+        const query = detail ? detail.query : "";
+        path = path.slice(0, -1);
+        search.text = query || "";
+    }
 
     function selectCategory(id) {
         if (category === id && path.length === 0) return;
@@ -242,8 +268,9 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.leftMargin: Kirigami.Units.smallSpacing
         Layout.rightMargin: Kirigami.Units.smallSpacing
-        placeholderText: i18n("Search Music Assistant…")
-        onTextChanged: searchTimer.restart()
+        placeholderText: lib.detail ? i18n("Search in “%1”…", lib.detail.item.name)
+                                    : i18n("Search Music Assistant…")
+        onTextChanged: if (!lib.detail) searchTimer.restart()
         Timer { id: searchTimer; interval: 400; onTriggered: lib.runSearch() }
     }
 
@@ -350,6 +377,14 @@ ColumnLayout {
             iconColor: root.style.textSecondary
             text: i18n("More options")
             onClicked: if (lib.detail) lib.showMenu(lib.detail.item, null)
+        }
+        CircleButton {
+            size: Kirigami.Units.gridUnit * 1.8
+            iconSize: Kirigami.Units.iconSizes.small
+            iconName: "media-playlist-append"
+            iconColor: root.style.textSecondary
+            text: i18n("Add to queue")
+            onClicked: if (lib.detail) lib.play(lib.detail.item, "add")
         }
         CircleButton {
             variant: "primary"
@@ -483,6 +518,15 @@ ColumnLayout {
                         iconName: "media-playback-start"
                         text: i18n("Play now")
                         onClicked: lib.play(row.item, "replace", lib.detail ? lib.detail.item : null)
+                    }
+                    CircleButton {
+                        visible: (row.hovered || row.visualFocus) && row.modelData.kind !== "radio"
+                        size: Kirigami.Units.gridUnit * 1.6
+                        iconSize: Kirigami.Units.iconSizes.small
+                        iconColor: root.style.textSecondary
+                        iconName: "media-playlist-append"
+                        text: i18n("Add to queue")
+                        onClicked: lib.play(row.item, "add")
                     }
                     CircleButton {
                         visible: row.hovered || row.visualFocus
@@ -661,9 +705,10 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.margins: Kirigami.Units.gridUnit
         visible: lib.currentRows.length === 0 && !lib.loading && !(lib.detail && lib.detail.loading)
-        iconName: lib.searching ? "edit-find"
+        iconName: lib.searching || lib.filterText ? "edit-find"
             : (lib.category === "favorites" ? "view-media-favorite" : "folder-music-symbolic")
         text: {
+            if (lib.detail && lib.filterText) return i18n("No matches in here");
             if (lib.detail) return i18n("Nothing in here");
             if (lib.searching) return i18n("Nothing found");
             if (lib.category === "favorites") return i18n("No favorites yet");

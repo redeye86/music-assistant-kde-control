@@ -9,6 +9,10 @@ msgstr ""
 msgid "General"
 msgstr "Allgemein"
 
+#: plasmoid/package/contents/config/config.qml:11
+msgid "Integration"
+msgstr "Integration"
+
 #: plasmoid/package/contents/ui/CompactRepresentation.qml:182
 msgid "Pause"
 msgstr "Pause"
@@ -74,79 +78,87 @@ msgstr "Titel"
 msgid "Radio"
 msgstr "Radio"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:74
+#: plasmoid/package/contents/ui/LibraryView.qml:77
 msgid "Artist"
 msgstr "Künstler"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:75
+#: plasmoid/package/contents/ui/LibraryView.qml:78
 msgid "Album"
 msgstr "Album"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:76
+#: plasmoid/package/contents/ui/LibraryView.qml:79
 msgid "Playlist"
 msgstr "Playlist"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:245
+#: plasmoid/package/contents/ui/LibraryView.qml:271
+msgid "Search in “%1”…"
+msgstr "In „%1“ suchen …"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:272
 msgid "Search Music Assistant…"
 msgstr "In Music Assistant suchen …"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:305
+#: plasmoid/package/contents/ui/LibraryView.qml:332
 msgid "Show as list"
 msgstr "Als Liste anzeigen"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:305
+#: plasmoid/package/contents/ui/LibraryView.qml:332
 msgid "Show as grid"
 msgstr "Als Raster anzeigen"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:323
+#: plasmoid/package/contents/ui/LibraryView.qml:350
 msgid "Back"
 msgstr "Zurück"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:351
+#: plasmoid/package/contents/ui/LibraryView.qml:378
 msgid "More options"
 msgstr "Weitere Optionen"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:484
-msgid "Play now"
-msgstr "Jetzt abspielen"
-
-#: plasmoid/package/contents/ui/LibraryView.qml:667
-msgid "Nothing in here"
-msgstr "Hier ist nichts drin"
-
-#: plasmoid/package/contents/ui/LibraryView.qml:668
-msgid "Nothing found"
-msgstr "Nichts gefunden"
-
-#: plasmoid/package/contents/ui/LibraryView.qml:669
-msgid "No favorites yet"
-msgstr "Noch keine Favoriten"
-
-#: plasmoid/package/contents/ui/LibraryView.qml:670
-msgid "Nothing played yet"
-msgstr "Noch nichts gespielt"
-
-#: plasmoid/package/contents/ui/LibraryView.qml:671
-msgid "Nothing in your library"
-msgstr "Deine Bibliothek ist leer"
-
-#: plasmoid/package/contents/ui/LibraryView.qml:674
-msgid "Mark radio stations, playlists, albums, artists or tracks as favorite to see them here."
-msgstr "Markiere Radiosender, Playlists, Alben, Künstler oder Titel als Favorit, um sie hier zu sehen."
-
-#: plasmoid/package/contents/ui/LibraryView.qml:690
-msgid "Play next"
-msgstr "Als Nächstes abspielen"
-
-#: plasmoid/package/contents/ui/LibraryView.qml:695
+#: plasmoid/package/contents/ui/LibraryView.qml:386
 msgid "Add to queue"
 msgstr "Zur Warteschlange hinzufügen"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:701
+#: plasmoid/package/contents/ui/LibraryView.qml:519
+msgid "Play now"
+msgstr "Jetzt abspielen"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:711
+msgid "No matches in here"
+msgstr "Hier nichts gefunden"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:712
+msgid "Nothing in here"
+msgstr "Hier ist nichts drin"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:713
+msgid "Nothing found"
+msgstr "Nichts gefunden"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:714
+msgid "No favorites yet"
+msgstr "Noch keine Favoriten"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:715
+msgid "Nothing played yet"
+msgstr "Noch nichts gespielt"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:716
+msgid "Nothing in your library"
+msgstr "Deine Bibliothek ist leer"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:719
+msgid "Mark radio stations, playlists, albums, artists or tracks as favorite to see them here."
+msgstr "Markiere Radiosender, Playlists, Alben, Künstler oder Titel als Favorit, um sie hier zu sehen."
+
+#: plasmoid/package/contents/ui/LibraryView.qml:735
+msgid "Play next"
+msgstr "Als Nächstes abspielen"
+
+#: plasmoid/package/contents/ui/LibraryView.qml:746
 msgid "Remove from favorites"
 msgstr "Aus Favoriten entfernen"
 
-#: plasmoid/package/contents/ui/LibraryView.qml:701
+#: plasmoid/package/contents/ui/LibraryView.qml:746
 msgid "Add to favorites"
 msgstr "Zu Favoriten hinzufügen"
 
@@ -211,25 +223,55 @@ msgctxt "number of further grouped speakers"
 msgid "+ %1"
 msgstr "+ %1"
 
-#: plasmoid/package/contents/ui/QueueView.qml:85
+#: plasmoid/package/contents/ui/QueueView.qml:88
+msgid "Search in queue…"
+msgstr "In der Warteschlange suchen …"
+
+#: plasmoid/package/contents/ui/QueueView.qml:91
+msgid "%1 of %2"
+msgstr "%1 von %2"
+
+#: plasmoid/package/contents/ui/QueueView.qml:92
+msgid "%1 track"
+msgid_plural "%1 tracks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: plasmoid/package/contents/ui/QueueView.qml:101
+msgid "Clear queue"
+msgstr "Warteschlange leeren"
+
+#: plasmoid/package/contents/ui/QueueView.qml:109
+msgid "Clear queue and stop playback"
+msgstr "Warteschlange leeren und Wiedergabe stoppen"
+
+#: plasmoid/package/contents/ui/QueueView.qml:152
 msgid "Up next"
 msgstr "Als Nächstes"
 
-#: plasmoid/package/contents/ui/QueueView.qml:159
+#: plasmoid/package/contents/ui/QueueView.qml:226
 msgid "Remove from queue"
 msgstr "Aus der Warteschlange entfernen"
 
-#: plasmoid/package/contents/ui/QueueView.qml:182
+#: plasmoid/package/contents/ui/QueueView.qml:264
 msgid "The queue is empty"
 msgstr "Die Warteschlange ist leer"
 
-#: plasmoid/package/contents/ui/QueueView.qml:182
+#: plasmoid/package/contents/ui/QueueView.qml:264
 msgid "This speaker is not playing from Music Assistant"
 msgstr "Dieser Lautsprecher spielt nicht über Music Assistant"
 
-#: plasmoid/package/contents/ui/QueueView.qml:183
+#: plasmoid/package/contents/ui/QueueView.qml:265
 msgid "Pick something in the Library tab."
 msgstr "Wähle etwas im Reiter „Bibliothek“ aus."
+
+#: plasmoid/package/contents/ui/QueueView.qml:291
+msgid "Move up"
+msgstr "Nach oben"
+
+#: plasmoid/package/contents/ui/QueueView.qml:297
+msgid "Move down"
+msgstr "Nach unten"
 
 #: plasmoid/package/contents/ui/SpeakersView.qml:101
 msgid "Off"
@@ -417,21 +459,171 @@ msgstr "Nur für den ausgewählten Lautsprecher"
 msgid "For all speakers"
 msgstr "Für alle Lautsprecher"
 
-#: plasmoid/package/contents/ui/configGeneral.qml:231
+#: plasmoid/package/contents/ui/configIntegration.qml:118
+msgid "No terminal program found. Run the installation yourself:"
+msgstr "Kein Terminalprogramm gefunden. Führe die Installation selbst aus:"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:163
+msgid "Media keys and lock screen"
+msgstr "Medientasten und Sperrbildschirm"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:169
+msgid "The MPRIS bridge shows Music Assistant in the media controls of Plasma: media keys, lock screen and KDE Connect. It runs in the background and uses the server and token from these settings."
+msgstr "Die MPRIS-Brücke zeigt Music Assistant in den Mediensteuerungen von Plasma: Medientasten, Sperrbildschirm und KDE Connect. Sie läuft im Hintergrund und verwendet Server und Token aus diesen Einstellungen."
+
+#: plasmoid/package/contents/ui/configIntegration.qml:172
+msgid "MPRIS bridge:"
+msgstr "MPRIS-Brücke:"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:177
+msgid "Checking…"
+msgstr "Wird geprüft …"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:178
+msgid "Not installed"
+msgstr "Nicht installiert"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:180
+msgid "Version %1, running"
+msgstr "Version %1, läuft"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:181
+msgid "Version %1, installed but not running (service: %2)"
+msgstr "Version %1, installiert, läuft aber nicht (Dienst: %2)"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:187
+msgid "Update…"
+msgstr "Aktualisieren …"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:187
+msgid "Install…"
+msgstr "Installieren …"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:192
+msgid "Opens a terminal window with the installer. Everything is installed into your home directory."
+msgstr "Öffnet ein Terminalfenster mit dem Installationsprogramm. Alles wird in deinem Home-Verzeichnis installiert."
+
+#: plasmoid/package/contents/ui/configIntegration.qml:195
+msgid "Copy command"
+msgstr "Befehl kopieren"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:204
 msgid "This PC as a speaker"
 msgstr "Dieser PC als Lautsprecher"
 
-#: plasmoid/package/contents/ui/configGeneral.qml:238
-msgid "Music Assistant can also play on this PC. The quickest way is to open the Music Assistant web interface in a browser and play there. For a speaker that runs in the background, install the Sendspin player (for example with \"uv tool install sendspin\" or \"pipx install sendspin\") and start it with \"sendspin daemon\"."
-msgstr "Music Assistant kann auch auf diesem PC abspielen. Am schnellsten öffnest du dafür die Weboberfläche von Music Assistant im Browser und spielst dort ab. Für einen Lautsprecher, der im Hintergrund läuft, installiere den Sendspin-Player (zum Beispiel mit „uv tool install sendspin“ oder „pipx install sendspin“) und starte ihn mit „sendspin daemon“."
+#: plasmoid/package/contents/ui/configIntegration.qml:210
+msgid "With the Sendspin player, the bridge adds this PC to Music Assistant as a speaker that can be grouped with the others. The volume set in Music Assistant only changes this stream, not the main volume of the PC."
+msgstr "Mit dem Sendspin-Player fügt die Brücke diesen PC als Lautsprecher zu Music Assistant hinzu, der sich mit den anderen gruppieren lässt. Die Lautstärke aus Music Assistant ändert nur diesen Audiostrom, nicht die Hauptlautstärke des PCs."
 
-#: plasmoid/package/contents/ui/configGeneral.qml:243
-msgid "Open web interface"
-msgstr "Weboberfläche öffnen"
+#: plasmoid/package/contents/ui/configIntegration.qml:214
+msgid "Speaker:"
+msgstr "Lautsprecher:"
 
-#: plasmoid/package/contents/ui/configGeneral.qml:249
+#: plasmoid/package/contents/ui/configIntegration.qml:215
+msgid "Play Music Assistant on this PC"
+msgstr "Music Assistant auf diesem PC abspielen"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:219
+msgid "Name:"
+msgstr "Name:"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:221
+msgid "Host name"
+msgstr "Rechnername"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:226
+msgctxt "audio output"
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:227
+msgid "Output:"
+msgstr "Ausgabe:"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:240
+msgid "Automatic uses the default output of the sound system. You can also type a device name."
+msgstr "„Automatisch“ nutzt die Standardausgabe des Soundsystems. Du kannst auch einen Gerätenamen eintippen."
+
+#: plasmoid/package/contents/ui/configIntegration.qml:244
+msgid "Delay:"
+msgstr "Verzögerung:"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:254
+msgctxt "milliseconds"
+msgid "%1 ms"
+msgstr "%1 ms"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:261
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:275
+msgid "Music Assistant keeps grouped speakers in sync, but cannot know the delay of the sound output itself. If this PC plays later than the other speakers (for example over Bluetooth headphones), raise the value until they match. Typical: 0 ms for built-in speakers, 150–300 ms for Bluetooth. The player restarts briefly when you apply a change."
+msgstr "Music Assistant hält gruppierte Lautsprecher synchron, kennt aber nicht die Verzögerung der Tonausgabe selbst. Spielt dieser PC später als die anderen Lautsprecher (zum Beispiel über Bluetooth-Kopfhörer), erhöhe den Wert, bis alles gleichzeitig klingt. Üblich: 0 ms für eingebaute Lautsprecher, 150–300 ms für Bluetooth. Der Player startet beim Übernehmen kurz neu."
+
+#: plasmoid/package/contents/ui/configIntegration.qml:279
+msgid "Sendspin:"
+msgstr "Sendspin:"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:284
+msgid "Version %1 installed, but the PortAudio library is missing"
+msgstr "Version %1 installiert, aber die PortAudio-Bibliothek fehlt"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:285
+msgid "Version %1 installed"
+msgstr "Version %1 installiert"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:289
+msgid "Player:"
+msgstr "Player:"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:294
+msgid "Starts when the bridge is running"
+msgstr "Startet, sobald die Brücke läuft"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:295
+msgid "Starts a few seconds after you apply the settings"
+msgstr "Startet wenige Sekunden nach dem Übernehmen der Einstellungen"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:296
+msgid "Running as \"%1\""
+msgstr "Läuft als „%1“"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:297
+msgid "Starting…"
+msgstr "Startet …"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:301
+msgid "Music Assistant:"
+msgstr "Music Assistant:"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:304
+msgid "Listed as speaker \"%1\""
+msgstr "Als Lautsprecher „%1“ angemeldet"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:305
+msgid "\"%1\" is not listed yet"
+msgstr "„%1“ ist noch nicht angemeldet"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:312
+msgid "Install Sendspin…"
+msgstr "Sendspin installieren …"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:312
+msgid "Install bridge with Sendspin…"
+msgstr "Brücke mit Sendspin installieren …"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:318
 msgid "Sendspin guide"
 msgstr "Anleitung zu Sendspin"
+
+#: plasmoid/package/contents/ui/configIntegration.qml:329
+msgid "Without installing anything: open the Music Assistant web interface in a browser and play there."
+msgstr "Ganz ohne Installation: Öffne die Weboberfläche von Music Assistant im Browser und spiele dort ab."
+
+#: plasmoid/package/contents/ui/configIntegration.qml:339
+msgid "The installer runs in a terminal window. The status here updates when it is closed."
+msgstr "Die Installation läuft in einem Terminalfenster. Der Status hier wird aktualisiert, sobald es geschlossen ist."
 
 #: plasmoid/package/contents/ui/main.qml:88
 msgid "Not configured"
