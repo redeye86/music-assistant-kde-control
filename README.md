@@ -37,7 +37,9 @@ make install-bridge      # pipx install + systemd user unit + icon
 systemctl --user enable --now ma-mpris-bridge
 ```
 
-Then right-click the panel, choose **Add Widgets…**, add **Music Assistant**, and open its settings to enter the server address and token. The bridge waits until a widget is configured and connects within a few seconds. It also follows later changes and additional widgets.
+Then right-click the panel, choose **Add Widgets…**, add **Music Assistant**, and open its settings to enter the server address and token.
+
+**Bridge from the widget:** if you only installed the widget (e.g. from a `.plasmoid` file), its settings page **Integration** shows whether the bridge and Sendspin are installed and running. Its **Install…** button opens a terminal window that installs the bridge into your home directory (`~/.local/share/ma-mpris-bridge`) and sets up its autostart. It shows what it will do and asks before it changes anything; it also warns before replacing a newer bridge with an older one. The same script is in the package: `plasmoid/package/contents/code/install-bridge.sh [--sendspin]`. The bridge waits until a widget is configured and connects within a few seconds. It also follows later changes and additional widgets.
 
 You can also download a release `.plasmoid` and install it with **Add Widgets… → Get New Widgets → Install Widget From Local File…**, or install the bridge from PyPI with `pipx install ma-mpris-bridge`.
 
@@ -46,6 +48,9 @@ You can also download a release `.plasmoid` and install it with **Add Widgets…
 ```
 ma-mpris-bridge run [-v]         # what the systemd unit runs
 ma-mpris-bridge players          # list the players of every configured server
+ma-mpris-bridge status [--json]  # what is installed and running (used by the widget)
+ma-mpris-bridge install-service  # write, enable and start the systemd user unit
+ma-mpris-bridge audio-devices    # audio outputs for the local speaker (Sendspin)
 ma-mpris-bridge login [...]      # only for setups without the widget (see below)
 ```
 
@@ -71,20 +76,19 @@ Each exposed player appears as `org.mpris.MediaPlayer2.musicassistant.s<server-k
 
 - **Panel item:** title, play/pause and next buttons and a thin progress line (each can be turned off); left click opens the widget, middle click plays/pauses, the mouse wheel changes the volume, and the back/forward mouse buttons skip tracks
 - **Now playing:** cover, title, artist and album, a star to mark the track as favorite, a seek bar, transport controls, shuffle/repeat and volume (the group volume for a group)
-- **Queue:** jump to any item, remove items
+- **Queue:** jump to any item, search it, and use the menu of a track (or a right click) to play it now or next, move it up or down, or remove it; *Clear queue* empties it
 - **Speakers:** every player with its state and volume, power toggle, a *Join* checkbox to sync a speaker to the selected one, and *Move playback here* to hand the queue over to another speaker
-- **Library:** playlists (the default), favorites, recently played, artists, albums, tracks and radio, plus search. Plain listings show a grid of covers or a list (button next to the categories). Click an artist, album or playlist to open it, a track or station to play it. The menu (or a right click) offers *play now*, *play next*, *add to queue* and *add to / remove from favorites*
+- **Library:** playlists (the default), favorites, recently played, artists, albums, tracks and radio, plus search. Plain listings show a grid of covers or a list (button next to the categories). Click an artist, album or playlist to open it, a track or station to play it; while one is open, the search field searches inside it. The menu (or a right click) offers *play now*, *play next*, *add to queue* and *add to / remove from favorites*; *add to queue* is also a button on each row
 - Automatically switches to the speaker that starts playing (optional)
 - Translations: English, German
 
 ## Using this PC as a speaker
 
-The widget and the bridge only *control* Music Assistant. To also *play* on the desktop:
+The widget and the bridge *control* Music Assistant. To also *play* on the desktop:
 
 - **Quick:** open the Music Assistant web interface in a browser and play there. The browser tab becomes a player.
-- **In the background:** install the official [Sendspin](https://music-assistant.io/player-support/sendspin/) player, e.g. `uv tool install sendspin` or `pipx install sendspin`, and run `sendspin daemon`. It needs the PortAudio system library (Fedora: `portaudio`). The PC then shows up in Music Assistant like any other speaker and can be grouped with the others.
-
-The widget's settings page links to both.
+- **In the background, with the bridge:** install the bridge with the Sendspin extra (`pip install "ma-mpris-bridge[sendspin]"`, or the **Install Sendspin…** button on the widget's *Integration* settings page) and switch on **Play Music Assistant on this PC** there. The bridge then runs the official [Sendspin](https://music-assistant.io/player-support/sendspin/) player, restarts it if it stops, and renames it when you change the name. The PC shows up in Music Assistant like any other speaker and can be grouped with the others. The volume set in Music Assistant only changes this audio stream, not the main volume of the PC; pick the output device on the same settings page (*Automatic* follows the sound system), or move the stream in Plasma's volume applet. If the PC plays later than the other speakers (typically Bluetooth headphones, 150–300 ms), raise *Delay* there until they match.
+- Sendspin needs the **PortAudio** system library (Fedora: `sudo dnf install portaudio`, Bazzite/Silverblue: `rpm-ostree install portaudio`, Debian/Ubuntu: `sudo apt install libportaudio2`). The installer offers to install it.
 
 ## Development
 

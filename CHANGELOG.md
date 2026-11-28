@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased (planned 0.3.0)
+
+- This PC as a speaker: the bridge can run the Sendspin player (`ma-mpris-bridge[sendspin]`),
+  switched on and named in the widget settings; it restarts the player if it stops. The
+  volume set in Music Assistant only changes this stream.
+- New settings page *Integration*: shows whether the bridge, Sendspin and PortAudio are
+  installed and running and whether the PC is listed as a speaker in Music Assistant, with
+  buttons that open a terminal running the installer (`contents/code/install-bridge.sh`).
+- Output device for the local speaker (automatic, PipeWire, PulseAudio or a sound card listed
+  by the new bridge command `audio-devices`) and its output delay, to line up e.g.
+  Bluetooth headphones with the other speakers.
+- The installer asks before it changes anything, shows the version it would download and warns
+  before replacing a newer installed bridge with an older one.
+- Library: the search field searches inside an opened playlist, album or artist; "Add to
+  queue" buttons on the rows and in the header of an opened item.
+- Queue: search, a menu per track (play now, play next, move up/down, remove; also right
+  click) and "Clear queue".
+- Bridge: `status [--json]`, `install-service` and `audio-devices [--json]` commands.
+
 ## 0.2.0 – unreleased
 
 - The widget uses the HTTP API, so no QtWebSockets module is required (e.g. Bazzite).
