@@ -35,8 +35,10 @@ jobs:
 
   # Publishing to PyPI uses trusted publishing: configure the project on pypi.org
   # (publisher: this repository, workflow release.yml, environment "pypi") first.
+  # Skipped until the repository variable PYPI_PUBLISH is set to "true".
   pypi:
     needs: build
+    if: vars.PYPI_PUBLISH == 'true'
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:

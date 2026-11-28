@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ma-mpris-bridge"
-version = "0.3.0.dev0"
+version = "0.3.0"
 description = "Expose Music Assistant players as MPRIS media players on the Linux desktop (KDE Plasma, GNOME, …)"
 readme = "README.md"
 license = "MIT"

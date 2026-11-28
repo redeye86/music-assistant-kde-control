@@ -14,7 +14,7 @@
         "Id": "music-assistant-kde-control",
         "License": "MIT",
         "Name": "Music Assistant",
-        "Version": "0.2.0",
+        "Version": "0.3.0",
         "Website": "https://github.com/redeye86/music-assistant-kde-control"
     },
     "X-Plasma-API-Minimum-Version": "6.0"

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (planned 0.3.0)
+## 0.3.0 – 2026-11-28
+
+First release after 0.1.0 (0.2.0 was not published separately; its changes are listed here too).
 
 - This PC as a speaker: the bridge can run the Sendspin player (`ma-mpris-bridge[sendspin]`),
   switched on and named in the widget settings; it restarts the player if it stops. The
@@ -18,8 +20,6 @@
 - Queue: search, a menu per track (play now, play next, move up/down, remove; also right
   click) and "Clear queue".
 - Bridge: `status [--json]`, `install-service` and `audio-devices [--json]` commands.
-
-## 0.2.0 – unreleased
 
 - The widget uses the HTTP API, so no QtWebSockets module is required (e.g. Bazzite).
 - The widget settings are the single place to configure server and token; the bridge reads
