@@ -25,6 +25,7 @@ from music_assistant_models.errors import LoginFailed
 from . import __version__
 from .bridge import Bridge, FatalConfigError, Supervisor
 from .config import Config, default_config_path, status_path
+from .runner import DESKTOP_FILE
 from .speaker import audio_devices, default_name, portaudio_found, sendspin_version
 
 LOGGER = logging.getLogger("ma_mpris_bridge")
@@ -55,7 +56,11 @@ def _parser() -> argparse.ArgumentParser:
 
     sub.add_parser("players", help="list the players the server knows about")
 
-    sub.add_parser("install-service", help="install and start the systemd user service (autostart)")
+    sub.add_parser(
+        "install-service",
+        help="install and start the systemd user service (autostart) and the KRunner plugin",
+    )
+    sub.add_parser("install-krunner", help="only install the KRunner plugin (Alt+Space: ma …)")
 
     status = sub.add_parser("status", help="show what is installed and running")
     status.add_argument("--json", action="store_true", help="machine readable (for the widget)")
@@ -86,6 +91,20 @@ WantedBy=graphical-session.target
 """
 
 
+def krunner_plugin_path() -> Path:
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    return data_home / "krunner/dbusplugins/ma-mpris-bridge.desktop"
+
+
+def _cmd_install_krunner() -> int:
+    """KRunner finds D-Bus runners through a .desktop file; the bridge answers the queries."""
+    path = krunner_plugin_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(DESKTOP_FILE, encoding="utf-8")
+    print(f"Wrote {path} (KRunner: type 'ma <search>'; takes effect when KRunner restarts)")
+    return 0
+
+
 def _cmd_install_service() -> int:
     """Write the user unit pointing at this installation, enable and (re)start it."""
     exe = Path(sys.argv[0]).absolute()
@@ -93,6 +112,7 @@ def _cmd_install_service() -> int:
     if link.exists() and link.resolve() == exe.resolve():
         exe = link  # survives re-creating the virtual environment
     config_home = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    _cmd_install_krunner()
     unit = config_home / "systemd/user/ma-mpris-bridge.service"
     unit.parent.mkdir(parents=True, exist_ok=True)
     unit.write_text(SERVICE_UNIT.format(exe=exe), encoding="utf-8")
@@ -325,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
             return asyncio.run(_cmd_players(cfg))
         if command == "status":
             return _cmd_status(args.json)
+        if command == "install-krunner":
+            return _cmd_install_krunner()
         if command == "audio-devices":
             return _cmd_audio_devices(args.json)
         if command == "install-service":

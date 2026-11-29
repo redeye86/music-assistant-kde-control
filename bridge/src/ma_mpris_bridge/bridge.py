@@ -19,6 +19,7 @@ from music_assistant_models.errors import AuthenticationFailed, AuthenticationRe
 from . import __version__
 from .config import status_path
 from .mpris import MprisPlayerService
+from .runner import KRunnerService, Target
 from .speaker import LocalSpeaker
 from .state import LOOP_TO_REPEAT, MprisState, active_queue, build_state, uses_group_volume
 
@@ -437,6 +438,7 @@ class Supervisor:
         provider: Callable[[], list[Credentials]] | None = None,
         speaker: LocalSpeaker | None = None,
         status_file: Path | None = None,
+        krunner: bool = True,
     ) -> None:
         self.config = config
         self._provider = provider or config.credentials_list
@@ -444,6 +446,15 @@ class Supervisor:
         self.bridges: dict[str, tuple[Bridge, asyncio.Task[None], Credentials]] = {}
         self.speaker = speaker if speaker is not None else LocalSpeaker()
         self.status_file = status_file or status_path()
+        self.krunner = KRunnerService(self.targets) if krunner else None
+
+    def targets(self) -> list[Target]:
+        """Connected servers, for the KRunner plugin."""
+        return [
+            Target(bridge.client, url)
+            for url, (bridge, _task, _creds) in self.bridges.items()
+            if bridge.client is not None
+        ]
 
     def status(self) -> dict:
         return {
@@ -490,6 +501,8 @@ class Supervisor:
     async def run(self) -> None:
         waiting_logged = False
         speaker = asyncio.create_task(self.speaker.run(), name="local speaker")
+        if self.krunner is not None:
+            await self.krunner.start()
         try:
             while True:
                 wanted = self._wanted()
@@ -512,6 +525,8 @@ class Supervisor:
             speaker.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await speaker
+            if self.krunner is not None:
+                await self.krunner.stop()
             for url in list(self.bridges):
                 await self._stop_bridge(url)
             with contextlib.suppress(OSError):

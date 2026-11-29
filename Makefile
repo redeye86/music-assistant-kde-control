@@ -33,6 +33,7 @@ install-bridge:
 	install -Dm644 bridge/systemd/ma-mpris-bridge.service $(HOME)/.config/systemd/user/ma-mpris-bridge.service
 	install -Dm644 bridge/ma-mpris-bridge.desktop $(PREFIX)/share/applications/ma-mpris-bridge.desktop
 	install -Dm644 bridge/ma-mpris-bridge.svg $(PREFIX)/share/icons/hicolor/scalable/apps/ma-mpris-bridge.svg
+	ma-mpris-bridge install-krunner
 	systemctl --user daemon-reload
 	@echo
 	@echo "Next steps:"
@@ -44,6 +45,7 @@ uninstall-bridge:
 	rm -f $(HOME)/.config/systemd/user/ma-mpris-bridge.service
 	rm -f $(PREFIX)/share/applications/ma-mpris-bridge.desktop
 	rm -f $(PREFIX)/share/icons/hicolor/scalable/apps/ma-mpris-bridge.svg
+	rm -f $(PREFIX)/share/krunner/dbusplugins/ma-mpris-bridge.desktop
 	-pipx uninstall ma-mpris-bridge
 	systemctl --user daemon-reload
 

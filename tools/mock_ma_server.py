@@ -329,6 +329,20 @@ class MockMusicAssistant:
                         == args["item_id"]]
             case "music/artists/artist_tracks":
                 return [_track(n) for n in range(1, 3)]
+            case "music/search":
+                q = str(args.get("search_query", "")).casefold()
+                limit = int(args.get("limit", 5))
+
+                def found(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+                    return [i for i in items if q in i["name"].casefold()][:limit]
+
+                return {
+                    "tracks": found([_track(n) for n in range(1, 6)]),
+                    "albums": found(self.library["albums"]),
+                    "artists": found(self.library["artists"]),
+                    "playlists": found(self.library["playlists"]),
+                    "radio": found(self.library["radios"]),
+                }
             case "music/item_by_uri":
                 return self._item_by_uri(args["uri"])
             case "music/favorites/add_item":

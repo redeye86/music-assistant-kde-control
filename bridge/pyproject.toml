@@ -59,6 +59,8 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "BLE"]
 [tool.ruff.lint.per-file-ignores]
 # dbus-fast uses D-Bus type signatures ("s", "a{sv}", ...) as string annotations
 "src/ma_mpris_bridge/mpris.py" = ["F821", "F722", "UP037"]
+# runner.py: same, plus the long lines of the KRunner .desktop file it writes
+"src/ma_mpris_bridge/runner.py" = ["F821", "F722", "UP037", "E501"]
 "tests/*" = ["ASYNC109"]
 
 [tool.ruff.lint.isort]

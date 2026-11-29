@@ -158,6 +158,29 @@ def widget_speaker_settings(path: Path | None = None) -> SpeakerSettings:
     return SpeakerSettings()
 
 
+def widget_last_players(server_url: str, path: Path | None = None) -> list[str]:
+    """The speakers last selected in the widgets that point to this server."""
+    path = path or default_appletsrc_path()
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    groups = parse_kconfig(text)
+    wanted = server_url.rstrip("/")
+    out = []
+    for name, entries in groups.items():
+        if entries.get("plugin") != WIDGET_PLUGIN_ID:
+            continue
+        general = groups.get(name + "[Configuration][General]", {})
+        url = general.get("serverUrl", "").strip().rstrip("/")
+        if "://" not in url:
+            url = "http://" + url
+        player = general.get("lastPlayer", "").strip()
+        if player and url == wanted:
+            out.append(player)
+    return out
+
+
 def widget_credentials(path: Path | None = None) -> Credentials | None:
     """Credentials of the first configured widget, if any."""
     all_creds = widget_credentials_all(path)
