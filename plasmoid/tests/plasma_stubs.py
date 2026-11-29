@@ -44,6 +44,8 @@ DEFAULT_CONFIG = {
     "localSpeakerName": "",
     "localSpeakerDevice": "",
     "localSpeakerDelay": 0,
+    "nowPlayingCollapsed": False,
+    "nowPlayingCollapsedLibrary": True,
 }
 
 

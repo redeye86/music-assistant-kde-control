@@ -106,9 +106,19 @@ PlasmaExtras.Representation {
         }
 
         // ---------------------------------------------------------------- connected
+        // collapsed or not is remembered separately for the library and the other tabs
         NowPlaying {
+            readonly property bool inLibrary: tabs.currentIndex === 2
             Layout.fillWidth: true
             visible: full.ready
+            collapsed: inLibrary ? Plasmoid.configuration.nowPlayingCollapsedLibrary
+                                 : Plasmoid.configuration.nowPlayingCollapsed
+            onToggleCollapsed: {
+                if (inLibrary)
+                    Plasmoid.configuration.nowPlayingCollapsedLibrary = !collapsed;
+                else
+                    Plasmoid.configuration.nowPlayingCollapsed = !collapsed;
+            }
         }
 
         SegmentedTabs {

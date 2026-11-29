@@ -14,6 +14,10 @@ ColumnLayout {
     readonly property real duration: media && media.duration ? media.duration : 0
     readonly property var queue: (ma.revision, ma.activeQueue(pid))
 
+    // one line (cover, title, play/pause, next) to give the lists below more room
+    property bool collapsed: false
+    signal toggleCollapsed()
+
     // re-evaluated every second while playing
     property real now: Date.now() / 1000
     Timer {
@@ -60,9 +64,110 @@ ColumnLayout {
 
     spacing: Kirigami.Units.smallSpacing
 
+    // ------------------------------------------------------------ collapsed: one line
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: np.collapsed
+        spacing: Kirigami.Units.smallSpacing
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.largeSpacing
+
+            Kirigami.ShadowedRectangle {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 2.6
+                Layout.preferredHeight: Layout.preferredWidth
+                radius: Kirigami.Units.cornerRadius * 1.5
+                color: Qt.rgba(1, 1, 1, 0.08)
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: Kirigami.Units.iconSizes.smallMedium
+                    height: width
+                    source: np.media && np.media.media_type === "radio" ? "radio" : "media-album-cover"
+                    visible: miniArt.status !== Image.Ready
+                    isMask: true
+                    color: root.style.textMuted
+                }
+                Kirigami.ShadowedImage {
+                    id: miniArt
+                    anchors.fill: parent
+                    radius: parent.radius
+                    source: np.collapsed && np.media ? np.ma.absoluteUrl(np.media.image_url) : ""
+                    sourceSize.width: 256
+                    sourceSize.height: 256
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    visible: status === Image.Ready
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Text {
+                    Layout.fillWidth: true
+                    text: root.hasMedia ? root.mediaTitle() : i18n("Nothing playing")
+                    color: root.style.text
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.mediaArtist()
+                    visible: text.length > 0
+                    color: root.style.textSecondary
+                    font: Kirigami.Theme.smallFont
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+            }
+            CircleButton {
+                variant: "primary"
+                size: Kirigami.Units.gridUnit * 2.2
+                iconSize: Kirigami.Units.iconSizes.small
+                enabled: !!np.player
+                iconName: root.playing ? "media-playback-pause" : "media-playback-start"
+                text: root.playing ? i18n("Pause") : i18n("Play")
+                onClicked: np.ma.playPause(np.pid)
+            }
+            CircleButton {
+                size: Kirigami.Units.gridUnit * 1.8
+                iconSize: Kirigami.Units.iconSizes.small
+                iconName: "media-skip-forward"
+                text: i18n("Next Track")
+                enabled: root.hasMedia
+                onClicked: np.ma.next(np.pid)
+            }
+            CircleButton {
+                objectName: "expandButton"
+                size: Kirigami.Units.gridUnit * 1.6
+                iconSize: Kirigami.Units.iconSizes.small
+                iconColor: root.style.textMuted
+                iconName: "arrow-down"
+                text: i18n("Show the player")
+                onClicked: np.toggleCollapsed()
+            }
+        }
+        // thin progress line
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 3
+            visible: np.duration > 0
+            radius: height / 2
+            color: Qt.rgba(1, 1, 1, 0.12)
+            Rectangle {
+                width: parent.width * Math.max(0, Math.min(1, np.position / Math.max(1, np.duration)))
+                height: parent.height
+                radius: parent.radius
+                color: root.style.accent
+            }
+        }
+    }
+
     // ------------------------------------------------------------ artwork + titles
     RowLayout {
         Layout.fillWidth: true
+        visible: !np.collapsed
         spacing: Kirigami.Units.largeSpacing * 2
 
         Kirigami.ShadowedRectangle {
@@ -133,6 +238,15 @@ ColumnLayout {
                     text: np.favorite ? i18n("Remove from favorites") : i18n("Add to favorites")
                     onClicked: np.toggleFavorite()
                 }
+                CircleButton {
+                    objectName: "collapseButton"
+                    size: Kirigami.Units.gridUnit * 1.6
+                    iconSize: Kirigami.Units.iconSizes.small
+                    iconColor: root.style.textMuted
+                    iconName: "arrow-up"
+                    text: i18n("Make the player smaller")
+                    onClicked: np.toggleCollapsed()
+                }
             }
             Text {
                 Layout.fillWidth: true
@@ -196,7 +310,7 @@ ColumnLayout {
     ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: Kirigami.Units.smallSpacing
-        visible: np.duration > 0
+        visible: np.duration > 0 && !np.collapsed
         spacing: 0
 
         ThinSlider {
@@ -235,6 +349,7 @@ ColumnLayout {
     // ------------------------------------------------------------ transport controls
     RowLayout {
         Layout.alignment: Qt.AlignHCenter
+        visible: !np.collapsed
         spacing: Kirigami.Units.largeSpacing
         enabled: !!np.player
 
@@ -290,6 +405,7 @@ ColumnLayout {
     // ------------------------------------------------------------ volume
     VolumeRow {
         Layout.fillWidth: true
+        visible: !np.collapsed
         playerId: np.pid
         group: true
     }

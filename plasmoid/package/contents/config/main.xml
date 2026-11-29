@@ -20,6 +20,14 @@
             <label>Show the library as a grid of covers instead of a list</label>
             <default>true</default>
         </entry>
+        <entry name="nowPlayingCollapsed" type="Bool">
+            <label>Show the player in the popup as one line (queue and speakers tabs)</label>
+            <default>false</default>
+        </entry>
+        <entry name="nowPlayingCollapsedLibrary" type="Bool">
+            <label>Show the player in the popup as one line while the library is open</label>
+            <default>true</default>
+        </entry>
         <entry name="localSpeaker" type="Bool">
             <label>Run the Sendspin player so Music Assistant can play on this PC (needs the bridge)</label>
             <default>false</default>

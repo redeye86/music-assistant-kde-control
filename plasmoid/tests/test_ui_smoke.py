@@ -142,6 +142,17 @@ def test_widget_loads_and_renders(app, server) -> None:
     assert tabs is not None
     tabs.setProperty("currentIndex", 1)
     show(full, window, 400, 600, "full-speakers")
+
+    # grouped speakers are shown together in one frame, with the group volume
+    speakers = find(full, "SpeakersView")
+    blocks = ev(speakers, "blocks.length")
+    ev(root, 'client.setMembers("kitchen", ["living_room"], [])')
+    qwait(lambda: ev(speakers, "blocks.length") == blocks - 1)
+    group = ev(speakers, "JSON.stringify(blocks.find(b => b.members.length > 0))")
+    assert group == '{"leader":"kitchen","members":["living_room"]}', group
+    show(full, window, 400, 600, "full-speakers-group")
+    ev(root, 'client.setMembers("kitchen", [], ["living_room"])')
+    qwait(lambda: ev(speakers, "blocks.length") == blocks)
     tabs.setProperty("currentIndex", 2)
     qwait(lambda: True, timeout=0.5)
     show(full, window, 400, 600, "full-library")
@@ -252,6 +263,18 @@ def test_library_browse_favorite_and_transfer(app, server) -> None:
     lib = find(full, "LibraryView")
     ev(lib, "active = true")
 
+    # the player shrinks to one line while the library is open, and that is remembered
+    np = find(full, "NowPlaying")
+    assert np.property("collapsed") is True
+    show(full, window, 400, 640, "library-collapsed-player")
+    ev(np, "toggleCollapsed()")
+    assert cfg.value("nowPlayingCollapsedLibrary") is False and np.property("collapsed") is False
+    ev(np, "toggleCollapsed()")
+    assert np.property("collapsed") is True
+    find(full, "SegmentedTabs").setProperty("currentIndex", 1)
+    assert np.property("collapsed") is False
+    find(full, "SegmentedTabs").setProperty("currentIndex", 2)
+
     # whole library, not only favorites
     ev(lib, 'selectCategory("albums")')
     qwait(lambda: ev(lib, "items.length") == 5)
@@ -346,6 +369,16 @@ def test_library_browse_favorite_and_transfer(app, server) -> None:
     qfilter.setProperty("text", "")
     ev(qv, "ma.deleteQueueItem(queueId, items[items.length - 1].queue_item_id)")
     qwait(lambda: ev(qv, "items.length") == count - 1)
+    # drag & drop: the last track to the top, as the drag handle would do it
+    order = [i["queue_item_id"] for i in server.mock.queue_items["kitchen"]]
+    ev(qv, "dragFrom = items.length - 1; dropIndex = 0; finishDrag()")
+    qwait(lambda: [i["queue_item_id"] for i in server.mock.queue_items["kitchen"]]
+          == [order[-1], *order[:-1]])
+    assert ev(qv, "items[0].queue_item_id") == order[-1]
+    # dragging works on the visible handle position too
+    ev(qv, "dragFrom = 0; dragTo(listView.itemAtIndex(2).y + listView.itemAtIndex(2).height * 0.75)")
+    assert ev(qv, "dropIndex") == 3
+    ev(qv, "dragFrom = -1; dropIndex = -1")
     ev(qv, "showMenu(items[2])")
     show(full, window, 400, 640, "queue-menu")
     find(full, "SegmentedTabs").setProperty("currentIndex", 2)

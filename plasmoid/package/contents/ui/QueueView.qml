@@ -10,6 +10,7 @@ Item {
     id: qv
 
     property bool active: false
+    readonly property alias listView: list
     readonly property var ma: root.client
     // the active queue, or the player's own (possibly inactive) queue
     readonly property var queue: (ma.revision, ma.activeQueue(root.playerId) || ma.queues[root.playerId] || null)
@@ -36,6 +37,47 @@ Item {
     }
 
     function indexOf(qi) { return items.indexOf(qi); }
+
+    // ------------------------------------------------------------ drag & drop
+    // reordering works on the full queue only (not while searching)
+    readonly property bool canReorder: !filterText && items.length > 1
+    property int dragFrom: -1
+    property int dropIndex: -1      // insert position 0..items.length while dragging
+
+    function dragTo(y) {
+        // scroll when dragging near the edges
+        const edge = Kirigami.Units.gridUnit * 1.5;
+        const inView = y - list.contentY;
+        if (inView < edge) list.contentY = Math.max(list.originY, list.contentY - edge / 2);
+        else if (inView > list.height - edge)
+            list.contentY = Math.min(list.originY + Math.max(0, list.contentHeight - list.height),
+                                     list.contentY + edge / 2);
+        let idx = list.indexAt(Kirigami.Units.gridUnit, y);
+        if (idx < 0) {
+            dropIndex = y < 0 ? 0 : items.length;
+            return;
+        }
+        const item = list.itemAtIndex(idx);
+        dropIndex = item && y > item.y + item.height / 2 ? idx + 1 : idx;
+    }
+
+    function finishDrag() {
+        const from = dragFrom, to = dropIndex;
+        dragFrom = -1;
+        dropIndex = -1;
+        if (from < 0 || to < 0) return;
+        moveItem(from, to > from ? to - 1 : to);
+    }
+
+    // move the item at `from` so it ends up at index `to`
+    function moveItem(from, to) {
+        if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return;
+        const qi = items[from];
+        const copy = items.slice();
+        copy.splice(to, 0, copy.splice(from, 1)[0]);
+        items = copy;          // shown right away; the refresh afterwards confirms it
+        ma.moveQueueItem(queueId, qi.queue_item_id, to - from);
+    }
 
     function showMenu(qi) {
         itemMenu.target = qi;
@@ -122,11 +164,32 @@ Item {
         ListView {
             id: list
             flickableDirection: Flickable.VerticalFlick
+            interactive: qv.dragFrom < 0
             model: qv.shownItems
             clip: true
             reuseItems: true
             currentIndex: qv.filterText ? -1 : qv.currentIndex
             spacing: 2
+
+            // where a dragged track will land
+            Rectangle {
+                parent: list.contentItem
+                z: 10
+                visible: qv.dropIndex >= 0 && qv.dragFrom >= 0
+                         && qv.dropIndex !== qv.dragFrom && qv.dropIndex !== qv.dragFrom + 1
+                x: Kirigami.Units.smallSpacing
+                width: list.width - Kirigami.Units.smallSpacing * 2
+                height: 2
+                radius: 1
+                color: root.style.accent
+                y: {
+                    if (!visible) return 0;
+                    const last = list.itemAtIndex(qv.items.length - 1);
+                    const at = list.itemAtIndex(qv.dropIndex);
+                    if (at) return at.y - 1;
+                    return last ? last.y + last.height - 1 : 0;
+                }
+            }
 
             delegate: QQC2.ItemDelegate {
                 id: row
@@ -158,6 +221,7 @@ Item {
                     font.letterSpacing: 0.8
                 }
 
+                opacity: qv.dragFrom === row.queueIndex ? 0.4 : 1
                 background: Rectangle {
                     radius: Kirigami.Units.cornerRadius * 1.5
                     color: row.current ? root.style.accentSoft
@@ -182,6 +246,45 @@ Item {
                             sourceSize.height: 80
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
+                        }
+                        // drag handle on the cover
+                        Rectangle {
+                            id: grip
+                            anchors.fill: parent
+                            visible: qv.canReorder && !row.current && (row.hovered || gripDrag.active)
+                            color: Qt.rgba(0, 0, 0, 0.55)
+                            Kirigami.Icon {
+                                anchors.centerIn: parent
+                                width: Kirigami.Units.iconSizes.small
+                                height: width
+                                source: "handle-sort"
+                                isMask: true
+                                color: "white"
+                            }
+                            HoverHandler { cursorShape: gripDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+                            DragHandler {
+                                id: gripDrag
+                                target: null
+                                xAxis.enabled: false
+                                // the list must not scroll instead
+                                grabPermissions: PointerHandler.CanTakeOverFromAnything
+                                onActiveChanged: {
+                                    if (active) {
+                                        qv.dragFrom = row.queueIndex;
+                                        qv.dropIndex = row.queueIndex;
+                                    } else {
+                                        qv.finishDrag();
+                                    }
+                                }
+                                onCentroidChanged: {
+                                    if (!active) return;
+                                    const p = grip.mapToItem(list.contentItem, centroid.position.x, centroid.position.y);
+                                    qv.dragTo(p.y);
+                                }
+                            }
+                            QQC2.ToolTip.visible: row.hovered && !gripDrag.active
+                            QQC2.ToolTip.delay: 700
+                            QQC2.ToolTip.text: i18n("Drag to move")
                         }
                         Rectangle {
                             anchors.fill: parent

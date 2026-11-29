@@ -37,15 +37,15 @@ msgstr "Gib in den Einstellungen die Adresse deines Music-Assistant-Servers und 
 msgid "Configure…"
 msgstr "Einrichten …"
 
-#: plasmoid/package/contents/ui/FullRepresentation.qml:118
+#: plasmoid/package/contents/ui/FullRepresentation.qml:128
 msgid "Queue"
 msgstr "Warteschlange"
 
-#: plasmoid/package/contents/ui/FullRepresentation.qml:118
+#: plasmoid/package/contents/ui/FullRepresentation.qml:128
 msgid "Speakers"
 msgstr "Lautsprecher"
 
-#: plasmoid/package/contents/ui/FullRepresentation.qml:118
+#: plasmoid/package/contents/ui/FullRepresentation.qml:128
 msgid "Library"
 msgstr "Bibliothek"
 
@@ -162,55 +162,63 @@ msgstr "Aus Favoriten entfernen"
 msgid "Add to favorites"
 msgstr "Zu Favoriten hinzufügen"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:119
-msgid "Now playing"
-msgstr "Spielt gerade"
-
-#: plasmoid/package/contents/ui/NowPlaying.qml:119
-msgid "Paused"
-msgstr "Pausiert"
-
-#: plasmoid/package/contents/ui/NowPlaying.qml:140
+#: plasmoid/package/contents/ui/NowPlaying.qml:108
 msgid "Nothing playing"
 msgstr "Keine Wiedergabe"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:170
+#: plasmoid/package/contents/ui/NowPlaying.qml:147
+msgid "Show the player"
+msgstr "Player anzeigen"
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:224
+msgid "Now playing"
+msgstr "Spielt gerade"
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:224
+msgid "Paused"
+msgstr "Pausiert"
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:247
+msgid "Make the player smaller"
+msgstr "Player verkleinern"
+
+#: plasmoid/package/contents/ui/NowPlaying.qml:284
 msgid "Synced to %1"
 msgstr "Synchron mit %1"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:173
+#: plasmoid/package/contents/ui/NowPlaying.qml:287
 msgid "Queue · %1 / %2"
 msgstr "Warteschlange · %1 / %2"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:175
+#: plasmoid/package/contents/ui/NowPlaying.qml:289
 msgid "Source: %1"
 msgstr "Quelle: %1"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:207
+#: plasmoid/package/contents/ui/NowPlaying.qml:321
 msgid "Position"
 msgstr "Position"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:251
+#: plasmoid/package/contents/ui/NowPlaying.qml:366
 msgid "Shuffle: on"
 msgstr "Zufallswiedergabe: an"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:251
+#: plasmoid/package/contents/ui/NowPlaying.qml:366
 msgid "Shuffle: off"
 msgstr "Zufallswiedergabe: aus"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:258
+#: plasmoid/package/contents/ui/NowPlaying.qml:373
 msgid "Previous Track"
 msgstr "Vorheriger Titel"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:282
+#: plasmoid/package/contents/ui/NowPlaying.qml:397
 msgid "Repeat: track"
 msgstr "Wiederholen: Titel"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:282
+#: plasmoid/package/contents/ui/NowPlaying.qml:397
 msgid "Repeat: all"
 msgstr "Wiederholen: alle"
 
-#: plasmoid/package/contents/ui/NowPlaying.qml:282
+#: plasmoid/package/contents/ui/NowPlaying.qml:397
 msgid "Repeat: off"
 msgstr "Wiederholen: aus"
 
@@ -223,82 +231,92 @@ msgctxt "number of further grouped speakers"
 msgid "+ %1"
 msgstr "+ %1"
 
-#: plasmoid/package/contents/ui/QueueView.qml:88
+#: plasmoid/package/contents/ui/QueueView.qml:130
 msgid "Search in queue…"
 msgstr "In der Warteschlange suchen …"
 
-#: plasmoid/package/contents/ui/QueueView.qml:91
+#: plasmoid/package/contents/ui/QueueView.qml:133
 msgid "%1 of %2"
 msgstr "%1 von %2"
 
-#: plasmoid/package/contents/ui/QueueView.qml:92
+#: plasmoid/package/contents/ui/QueueView.qml:134
 msgid "%1 track"
 msgid_plural "%1 tracks"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "%1 Titel"
+msgstr[1] "%1 Titel"
 
-#: plasmoid/package/contents/ui/QueueView.qml:101
+#: plasmoid/package/contents/ui/QueueView.qml:143
 msgid "Clear queue"
 msgstr "Warteschlange leeren"
 
-#: plasmoid/package/contents/ui/QueueView.qml:109
+#: plasmoid/package/contents/ui/QueueView.qml:151
 msgid "Clear queue and stop playback"
 msgstr "Warteschlange leeren und Wiedergabe stoppen"
 
-#: plasmoid/package/contents/ui/QueueView.qml:152
+#: plasmoid/package/contents/ui/QueueView.qml:215
 msgid "Up next"
 msgstr "Als Nächstes"
 
-#: plasmoid/package/contents/ui/QueueView.qml:226
+#: plasmoid/package/contents/ui/QueueView.qml:287
+msgid "Drag to move"
+msgstr "Zum Verschieben ziehen"
+
+#: plasmoid/package/contents/ui/QueueView.qml:329
 msgid "Remove from queue"
 msgstr "Aus der Warteschlange entfernen"
 
-#: plasmoid/package/contents/ui/QueueView.qml:264
+#: plasmoid/package/contents/ui/QueueView.qml:367
 msgid "The queue is empty"
 msgstr "Die Warteschlange ist leer"
 
-#: plasmoid/package/contents/ui/QueueView.qml:264
+#: plasmoid/package/contents/ui/QueueView.qml:367
 msgid "This speaker is not playing from Music Assistant"
 msgstr "Dieser Lautsprecher spielt nicht über Music Assistant"
 
-#: plasmoid/package/contents/ui/QueueView.qml:265
+#: plasmoid/package/contents/ui/QueueView.qml:368
 msgid "Pick something in the Library tab."
 msgstr "Wähle etwas im Reiter „Bibliothek“ aus."
 
-#: plasmoid/package/contents/ui/QueueView.qml:291
+#: plasmoid/package/contents/ui/QueueView.qml:394
 msgid "Move up"
 msgstr "Nach oben"
 
-#: plasmoid/package/contents/ui/QueueView.qml:297
+#: plasmoid/package/contents/ui/QueueView.qml:400
 msgid "Move down"
 msgstr "Nach unten"
 
-#: plasmoid/package/contents/ui/SpeakersView.qml:101
+#: plasmoid/package/contents/ui/SpeakersView.qml:98
+msgid "Group · %1 speaker"
+msgid_plural "Group · %1 speakers"
+msgstr[0] "Gruppe · %1 Lautsprecher"
+msgstr[1] "Gruppe · %1 Lautsprecher"
+
+#: plasmoid/package/contents/ui/SpeakersView.qml:195
 msgid "Off"
 msgstr "Aus"
 
-#: plasmoid/package/contents/ui/SpeakersView.qml:113
+#: plasmoid/package/contents/ui/SpeakersView.qml:209
 msgctxt "join the selected speaker's group"
 msgid "Join"
 msgstr "Beitreten"
 
-#: plasmoid/package/contents/ui/SpeakersView.qml:120
+#: plasmoid/package/contents/ui/SpeakersView.qml:216
 msgid "Play in sync with %1"
 msgstr "Synchron mit %1 abspielen"
 
-#: plasmoid/package/contents/ui/SpeakersView.qml:130
+#: plasmoid/package/contents/ui/SpeakersView.qml:226
 msgid "Move playback here"
 msgstr "Wiedergabe hierher verschieben"
 
-#: plasmoid/package/contents/ui/SpeakersView.qml:144
+#: plasmoid/package/contents/ui/SpeakersView.qml:240
 msgid "Turn off"
 msgstr "Ausschalten"
 
-#: plasmoid/package/contents/ui/SpeakersView.qml:144
+#: plasmoid/package/contents/ui/SpeakersView.qml:240
 msgid "Turn on"
 msgstr "Einschalten"
 
-#: plasmoid/package/contents/ui/SpeakersView.qml:163
+#: plasmoid/package/contents/ui/SpeakersView.qml:258
 msgid "No speakers"
 msgstr "Keine Lautsprecher"
 
