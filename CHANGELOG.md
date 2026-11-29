@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- KRunner plugin (part of the bridge): KRunner (Alt+Space) finds tracks, albums, artists,
+  playlists and radio of the Music Assistant library (`ma <search>` also searches the
+  streaming providers) and plays them on the speaker selected in the widget; the
+  actions play next / add to queue; `ma pause`, `ma next`, `ma previous`, `ma stop`.
+  Installed by `ma-mpris-bridge install-service` (or `install-krunner`).
+- Queue: reorder tracks by drag & drop (handle on the cover).
+- Speakers: speakers playing in sync are shown together in a frame, with the volume of the
+  whole group in its header.
+- The player in the popup can shrink to one line (cover, title, play/pause, next, progress);
+  it does so by default while the library is open. Remembered separately for the library
+  and the other tabs.
+- Bridge: `install-krunner` command.
+
 ## 0.3.0 – 2026-11-28
 
 First release after 0.1.0 (0.2.0 was not published separately; its changes are listed here too).

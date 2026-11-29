@@ -51,6 +51,7 @@ ma-mpris-bridge players          # list the players of every configured server
 ma-mpris-bridge status [--json]  # what is installed and running (used by the widget)
 ma-mpris-bridge install-service  # write, enable and start the systemd user unit
 ma-mpris-bridge audio-devices    # audio outputs for the local speaker (Sendspin)
+ma-mpris-bridge install-krunner  # only the KRunner plugin (install-service includes it)
 ma-mpris-bridge login [...]      # only for setups without the widget (see below)
 ```
 
@@ -75,12 +76,18 @@ Each exposed player appears as `org.mpris.MediaPlayer2.musicassistant.s<server-k
 ## The widget
 
 - **Panel item:** title, play/pause and next buttons and a thin progress line (each can be turned off); left click opens the widget, middle click plays/pauses, the mouse wheel changes the volume, and the back/forward mouse buttons skip tracks
-- **Now playing:** cover, title, artist and album, a star to mark the track as favorite, a seek bar, transport controls, shuffle/repeat and volume (the group volume for a group)
-- **Queue:** jump to any item, search it, and use the menu of a track (or a right click) to play it now or next, move it up or down, or remove it; *Clear queue* empties it
-- **Speakers:** every player with its state and volume, power toggle, a *Join* checkbox to sync a speaker to the selected one, and *Move playback here* to hand the queue over to another speaker
+- **Now playing:** cover, title, artist and album, a star to mark the track as favorite, a seek bar, transport controls, shuffle/repeat and volume (the group volume for a group). The arrow button shrinks it to one line (cover, title, play/pause, next); while the library is open it starts small
+- **Queue:** jump to any item, search it, drag tracks by their cover to reorder them, and use the menu of a track (or a right click) to play it now or next, move it up or down, or remove it; *Clear queue* empties it
+- **Speakers:** every player with its state and volume (speakers playing in sync are framed together, with the group volume on top), power toggle, a *Join* checkbox to sync a speaker to the selected one, and *Move playback here* to hand the queue over to another speaker
 - **Library:** playlists (the default), favorites, recently played, artists, albums, tracks and radio, plus search. Plain listings show a grid of covers or a list (button next to the categories). Click an artist, album or playlist to open it, a track or station to play it; while one is open, the search field searches inside it. The menu (or a right click) offers *play now*, *play next*, *add to queue* and *add to / remove from favorites*; *add to queue* is also a button on each row
 - Automatically switches to the speaker that starts playing (optional)
 - Translations: English, German
+
+## KRunner
+
+With the bridge running, KRunner (Alt+Space) finds tracks, albums, artists, playlists and radio stations of your Music Assistant library: just type a name (3 letters or more). Put **`ma`** in front (`ma daft punk`) to search the streaming providers too. Enter plays the result on the speaker selected in the widget (or on the one that is playing). The buttons next to a result play it next or add it to the queue. `ma pause`, `ma play`, `ma next`, `ma previous` and `ma stop` control that speaker.
+
+The plugin is registered by `ma-mpris-bridge install-service` (also run by the installer); KRunner picks it up after its next start (log out and in, or `kquitapp6 krunner`). It can be switched off in the System Settings under *Search → Plasma Search*.
 
 ## Using this PC as a speaker
 
