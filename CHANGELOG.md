@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 – 2026-11-30
 
 - KRunner plugin (part of the bridge): KRunner (Alt+Space) finds tracks, albums, artists,
   playlists and radio of the Music Assistant library (`ma <search>` also searches the
