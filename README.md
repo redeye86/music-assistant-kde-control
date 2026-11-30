@@ -28,6 +28,10 @@ Plasma stores the token in plain text in the applet configuration (`~/.config/pl
 
 ## Installation
 
+**Widget from the KDE Store** ([store.kde.org/p/2383167](https://store.kde.org/p/2383167/)): right-click the panel, choose **Add Widgets… → Get New Widgets → Download New Plasma Widgets**, search for **Music Assistant** and install it. Then add it to the panel and open its settings: enter the server address and token, and install the bridge from the **Integration** page (see below).
+
+**From source:**
+
 ```bash
 git clone https://github.com/redeye86/music-assistant-kde-control
 cd music-assistant-kde-control
@@ -37,7 +41,7 @@ make install-bridge      # pipx install + systemd user unit + icon
 systemctl --user enable --now ma-mpris-bridge
 ```
 
-Then right-click the panel, choose **Add Widgets…**, add **Music Assistant**, and open its settings to enter the server address and token.
+After installing from source, right-click the panel, choose **Add Widgets…**, add **Music Assistant**, and open its settings to enter the server address and token.
 
 **Bridge from the widget:** if you only installed the widget (e.g. from a `.plasmoid` file), its settings page **Integration** shows whether the bridge and Sendspin are installed and running. Its **Install…** button opens a terminal window that installs the bridge into your home directory (`~/.local/share/ma-mpris-bridge`) and sets up its autostart. It shows what it will do and asks before it changes anything; it also warns before replacing a newer bridge with an older one. The same script is in the package: `plasmoid/package/contents/code/install-bridge.sh [--sendspin]`. The bridge waits until a widget is configured and connects within a few seconds. It also follows later changes and additional widgets.
 

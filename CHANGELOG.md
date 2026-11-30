@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The widget is in the KDE Store: https://store.kde.org/p/2383167/
+
 ## 0.4.1 – 2026-11-30
 
 - The widget's plugin id is now `io.github.redeye86.musicassistant` (was
