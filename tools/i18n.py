@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "plasmoid/package"
 PO_DIR = ROOT / "plasmoid/translations"
-DOMAIN = "plasma_applet_music-assistant-kde-control"
+DOMAIN = "plasma_applet_io.github.redeye86.musicassistant"
 
 STR = r'"(?:[^"\\]|\\.)*"'
 CALL = re.compile(rf"\b(i18nc?p?)\(\s*({STR})(?:\s*,\s*({STR}))?(?:\s*,\s*({STR}))?")

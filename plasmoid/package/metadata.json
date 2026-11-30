@@ -11,10 +11,10 @@
         "Description[de]": "Music-Assistant-Lautsprecher steuern: Wiedergabe, Warteschlange, Räume & Gruppen, Favoriten",
         "EnabledByDefault": true,
         "Icon": "audio-speakers",
-        "Id": "music-assistant-kde-control",
+        "Id": "io.github.redeye86.musicassistant",
         "License": "MIT",
         "Name": "Music Assistant",
-        "Version": "0.4.0",
+        "Version": "0.4.1",
         "Website": "https://github.com/redeye86/music-assistant-kde-control"
     },
     "X-Plasma-API-Minimum-Version": "6.0"

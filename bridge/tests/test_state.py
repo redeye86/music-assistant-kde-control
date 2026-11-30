@@ -95,12 +95,12 @@ def test_widget_settings_are_read(tmp_path) -> None:
 
     rc = tmp_path / "appletsrc"
     rc.write_text(
-        "[Containments][1][Applets][5]\nplugin=music-assistant-kde-control\n\n"
+        "[Containments][1][Applets][5]\nplugin=io.github.redeye86.musicassistant\n\n"
         "[Containments][1][Applets][5][Configuration][General]\n"
         "serverUrl=192.168.1.10:8095/\ntoken=abc\\sdef\n\n"
-        "[Containments][1][Applets][6]\nplugin=music-assistant-kde-control\n\n"
+        "[Containments][1][Applets][6]\nplugin=io.github.redeye86.musicassistant\n\n"
         "[Containments][1][Applets][6][Configuration][General]\nserverUrl=http://other\n\n"
-        "[Containments][1][Applets][7]\nplugin=music-assistant-kde-control\n\n"
+        "[Containments][1][Applets][7]\nplugin=io.github.redeye86.musicassistant\n\n"
         "[Containments][1][Applets][7][Configuration][General]\n"
         "serverUrl=http://192.168.1.10:8095\ntoken=second\n"
     )
@@ -114,7 +114,7 @@ def test_config_file_token_overrides_widgets(tmp_path, monkeypatch) -> None:
     monkeypatch.delenv("MA_TOKEN", raising=False)
     rc = tmp_path / "appletsrc"
     rc.write_text(
-        "[C][1]\nplugin=music-assistant-kde-control\n\n"
+        "[C][1]\nplugin=io.github.redeye86.musicassistant\n\n"
         "[C][1][Configuration][General]\nserverUrl=http://w\ntoken=w\n"
     )
     assert [c.server_url for c in Config().credentials_list(rc)] == ["http://w"]

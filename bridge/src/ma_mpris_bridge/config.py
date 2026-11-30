@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 APP_NAME = "ma-mpris-bridge"
-WIDGET_PLUGIN_ID = "music-assistant-kde-control"
+WIDGET_PLUGIN_ID = "io.github.redeye86.musicassistant"
 
 
 def _config_home() -> Path:

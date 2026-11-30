@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 – 2026-11-30
+
+- The widget's plugin id is now `io.github.redeye86.musicassistant` (was
+  `music-assistant-kde-control`): remove the old widget and add it again.
+- New logo (`assets/`), also used as the bridge icon.
+- The bridge is published on PyPI: `pipx install ma-mpris-bridge`.
+
 ## 0.4.0 – 2026-11-30
 
 - KRunner plugin (part of the bridge): KRunner (Alt+Space) finds tracks, albums, artists,

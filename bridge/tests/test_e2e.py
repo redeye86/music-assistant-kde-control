@@ -222,7 +222,7 @@ plugin=org.kde.panel
 
 [Containments][2][Applets][45]
 immutability=1
-plugin=music-assistant-kde-control
+plugin=io.github.redeye86.musicassistant
 
 [Containments][2][Applets][45][Configuration][General]
 serverUrl={url1}
@@ -232,7 +232,7 @@ token={token1}
 plugin=org.kde.plasma.digitalclock
 
 [Containments][7][Applets][88]
-plugin=music-assistant-kde-control
+plugin=io.github.redeye86.musicassistant
 
 [Containments][7][Applets][88][Configuration][General]
 lastPlayer=office

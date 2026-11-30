@@ -106,7 +106,7 @@ def test_speaker_settings_from_widget(tmp_path) -> None:
     rc.write_text(
         textwrap.dedent("""
         [Containments][1][Applets][5]
-        plugin=music-assistant-kde-control
+        plugin=io.github.redeye86.musicassistant
 
         [Containments][1][Applets][5][Configuration][General]
         serverUrl=http://ma:8095

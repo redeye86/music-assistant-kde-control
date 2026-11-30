@@ -25,7 +25,7 @@ install-plasmoid: translations
 	@echo "Widget installed. Restart plasmashell (systemctl --user restart plasma-plasmashell) to pick up updates."
 
 uninstall-plasmoid:
-	kpackagetool6 --type Plasma/Applet --remove music-assistant-kde-control
+	kpackagetool6 --type Plasma/Applet --remove io.github.redeye86.musicassistant
 
 ## Bridge ---------------------------------------------------------------------
 install-bridge:
