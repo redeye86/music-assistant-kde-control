@@ -10,8 +10,8 @@ jobs:
     name: Bridge (lint + tests)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install dbus-daemon (for the end-to-end tests)
@@ -31,8 +31,8 @@ jobs:
     name: Widget (QML tests + package)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install Qt runtime libraries
@@ -50,7 +50,7 @@ jobs:
           git diff --exit-code -- plasmoid/translations
       - name: Build .plasmoid
         run: make plasmoid
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: plasmoid
           path: |
