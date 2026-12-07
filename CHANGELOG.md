@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 – 2026-12-07
 
 - The widget is in the KDE Store: https://store.kde.org/p/2383167/
 - Setting "Playing indicator" (General → Panel): the bouncing bars in the panel and the
