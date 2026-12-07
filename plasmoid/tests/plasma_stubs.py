@@ -8,6 +8,7 @@ They mimic just enough API surface for the widget's QML to load and run.
 from __future__ import annotations
 
 import enum
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import ClassVar
 
@@ -27,26 +28,24 @@ STUBS_DIR = Path(__file__).parent / "stubs"
 QML_IMPORT_NAME = "org.kde.plasma.plasmoid"
 QML_IMPORT_MAJOR_VERSION = 1
 
-DEFAULT_CONFIG = {
-    "serverUrl": "",
-    "token": "",
-    "defaultPlayer": "",
-    "lastPlayer": "",
-    "followPlaying": True,
-    "showTitleInPanel": True,
-    "showArtistInPanel": False,
-    "showControlsInPanel": True,
-    "showProgressInPanel": True,
-    "libraryGrid": True,
-    "notifyTrackChange": False,
-    "notifyAllPlayers": False,
-    "localSpeaker": False,
-    "localSpeakerName": "",
-    "localSpeakerDevice": "",
-    "localSpeakerDelay": 0,
-    "nowPlayingCollapsed": False,
-    "nowPlayingCollapsedLibrary": True,
-}
+def _load_default_config() -> dict[str, object]:
+    """Entries and defaults of the real config/main.xml, typed like Plasma does."""
+    xml = Path(__file__).resolve().parents[1] / "package/contents/config/main.xml"
+    ns = {"k": "http://www.kde.org/standards/kcfg/1.0"}
+    config: dict[str, object] = {}
+    for entry in ET.parse(xml).getroot().iterfind(".//k:entry", ns):
+        default = entry.findtext("k:default", "", ns).strip()
+        kind = entry.get("type", "String")
+        if kind == "Bool":
+            config[entry.get("name")] = default == "true"
+        elif kind == "Int":
+            config[entry.get("name")] = int(default or 0)
+        else:
+            config[entry.get("name")] = default
+    return config
+
+
+DEFAULT_CONFIG = _load_default_config()
 
 
 class InternalAction(QObject):
