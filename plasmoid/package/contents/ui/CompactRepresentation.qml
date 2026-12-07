@@ -121,23 +121,27 @@ MouseArea {
         spacing: Kirigami.Units.smallSpacing
 
         // icon: animated bars while something plays, speaker otherwise
+        // (or always the speaker when the playing indicator is switched off)
         Item {
+            id: iconSlot
+            readonly property bool showBars: compact.active && Plasmoid.configuration.barsAnimation !== "hidden"
             Layout.fillHeight: true
             Layout.preferredWidth: compact.expandedLayout ? Kirigami.Units.iconSizes.small
                                    : (compact.horizontal ? compact.height : compact.width)
             Layout.fillWidth: !compact.expandedLayout
 
             EqualizerBars {
+                motion: Plasmoid.configuration.barsAnimation
                 anchors.centerIn: parent
                 width: Math.min(parent.width, parent.height, Kirigami.Units.iconSizes.medium) * 0.8
                 height: width
-                visible: compact.active
+                visible: iconSlot.showBars
                 running: root.playing
-                color: root.playing ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+                color: Kirigami.Theme.highlightColor
             }
             Kirigami.Icon {
                 anchors.fill: parent
-                visible: !compact.active
+                visible: !iconSlot.showBars
                 source: "audio-speakers-symbolic"
                 active: compact.containsMouse
             }

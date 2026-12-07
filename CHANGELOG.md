@@ -3,6 +3,12 @@
 ## Unreleased
 
 - The widget is in the KDE Store: https://store.kde.org/p/2383167/
+- Setting "Playing indicator" (General → Panel): the bouncing bars in the panel and the
+  queue can be replaced by static bars or switched off, for less distraction. While paused,
+  the bars lie flat in the accent colour instead of grey.
+- Settings: server address and token are on their own page **Connection**. Creating a
+  token from username and password moved into a dialog (button next to the token field,
+  separated as the alternative to pasting a token).
 
 ## 0.4.1 – 2026-11-30
 

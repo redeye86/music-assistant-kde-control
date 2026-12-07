@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
 
 Item {
     id: qv
@@ -288,9 +289,10 @@ Item {
                         }
                         Rectangle {
                             anchors.fill: parent
-                            visible: row.current && root.playing
+                            visible: row.current && root.playing && Plasmoid.configuration.barsAnimation !== "hidden"
                             color: Qt.rgba(0, 0, 0, 0.45)
                             EqualizerBars {
+                                motion: Plasmoid.configuration.barsAnimation
                                 anchors.centerIn: parent
                                 width: parent.width * 0.42
                                 height: width

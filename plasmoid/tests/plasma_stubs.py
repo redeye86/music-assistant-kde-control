@@ -187,6 +187,7 @@ class FormDataAttached(QObject):
         super().__init__(parent)
         self._label = ""
         self._section = False
+        self._buddy = None
 
     def _gl(self):
         return self._label
@@ -205,6 +206,15 @@ class FormDataAttached(QObject):
         self.changed.emit()
 
     isSection = Property(bool, _gs, _ss, notify=changed)
+
+    def _gb(self):
+        return self._buddy
+
+    def _sb(self, v):
+        self._buddy = v
+        self.changed.emit()
+
+    buddyFor = Property(QObject, _gb, _sb, notify=changed)
 
 
 @QmlElement

@@ -12,3 +12,4 @@ ShadowedRectangle 1.0 ShadowedRectangle.qml
 ShadowedImage 1.0 ShadowedImage.qml
 Shadow 1.0 Shadow.qml
 ImageColors 1.0 ImageColors.qml
+Dialog 1.0 Dialog.qml

@@ -18,7 +18,7 @@ KCM.SimpleKCM {
     property alias cfg_localSpeakerDelay: delayBox.value
     // outputs reported by `ma-mpris-bridge audio-devices --json`
     property var audioDevices: []
-    // read for the "listed in Music Assistant" check, edited on the General page
+    // read for the "listed in Music Assistant" check, edited on the Connection page
     property string cfg_serverUrl
     property string cfg_token
 

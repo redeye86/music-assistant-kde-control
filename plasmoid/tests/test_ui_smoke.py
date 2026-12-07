@@ -192,11 +192,10 @@ def test_widget_loads_and_renders(app, server) -> None:
 def test_config_page_loads(app, server) -> None:
     MESSAGES.clear()
     engine = make_engine()
-    comp = QtQml.QQmlComponent(engine, QtCore.QUrl.fromLocalFile(str(UI / "configGeneral.qml")))
+    comp = QtQml.QQmlComponent(engine, QtCore.QUrl.fromLocalFile(str(UI / "configConnection.qml")))
     page = comp.createWithInitialProperties({
         "cfg_serverUrl": server.mock.base_url,
         "cfg_token": "tok",
-        "cfg_defaultPlayer": "office",
     })
     assert page is not None, [e.toString() for e in comp.errors()]
     window = QtQuick.QQuickWindow()
@@ -204,7 +203,24 @@ def test_config_page_loads(app, server) -> None:
     qwait(lambda: "Connected" in " ".join(
         str(c.property("text")) for c in page.findChildren(QtCore.QObject)
         if "Label" in c.metaObject().className()), timeout=5)
-    show(page, window, 520, 760, "config")
+    show(page, window, 520, 520, "config-connection")
+    assert errors() == []
+
+
+def test_config_general_page_loads(app, server) -> None:
+    MESSAGES.clear()
+    engine = make_engine()
+    comp = QtQml.QQmlComponent(engine, QtCore.QUrl.fromLocalFile(str(UI / "configGeneral.qml")))
+    page = comp.createWithInitialProperties({
+        "cfg_serverUrl": server.mock.base_url,
+        "cfg_token": "tok",
+        "cfg_defaultPlayer": "office",
+        "cfg_barsAnimation": "static",
+    })
+    assert page is not None, [e.toString() for e in comp.errors()]
+    window = QtQuick.QQuickWindow()
+    window.setColor(QtGui.QColor("#fcfcfc"))
+    show(page, window, 520, 620, "config")
     assert errors() == []
 
 

@@ -68,6 +68,10 @@
             <label>Show a thin progress bar under the panel item</label>
             <default>true</default>
         </entry>
+        <entry name="barsAnimation" type="String">
+            <label>Playing indicator: animated (bouncing bars), static (fixed bars) or hidden</label>
+            <default>animated</default>
+        </entry>
         <entry name="notifyTrackChange" type="Bool">
             <label>Show a system notification when the track changes</label>
             <default>false</default>
